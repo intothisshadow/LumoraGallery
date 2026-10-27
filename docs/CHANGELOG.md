@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- **Updates no longer leave the downloaded release package behind.** Every update, whether downloaded from GitHub or uploaded manually, kept its ZIP in the updates folder forever, so a site updated many times accumulated dozens of megabytes. After a successful update the package, and any leftovers from earlier updates, are now removed. A failed update keeps its package so Retry and Rollback still work.
+
+---
+
 ## [1.22.2] — 2026-10-27
 
 ### Fixed

@@ -1454,6 +1454,28 @@ class UpdaterService
     }
 
     /**
+     * Delete every downloaded/uploaded release package (lumora-v*.zip) from the
+     * updates directory, including leftovers from earlier updates.
+     *
+     * @return int Number of packages removed.
+     */
+    public static function removeDownloadedArchives(): int
+    {
+        $dir = self::updatesDir();
+        if (!is_dir($dir) || !is_writable($dir)) {
+            return 0;
+        }
+
+        $removed = 0;
+        foreach (glob($dir . 'lumora-v*.zip') ?: [] as $zip) {
+            if (is_file($zip) && unlink($zip)) {
+                $removed++;
+            }
+        }
+        return $removed;
+    }
+
+    /**
      * Stage 10 — Cleanup: clear caches, disable maintenance mode, release lock.
      *
      * Called with $success = false during rollback to indicate that the update
@@ -1515,6 +1537,16 @@ class UpdaterService
                 } else {
                     self::logUpdate('warning', 'Extract folder could not be fully removed after update');
                 }
+            }
+        }
+
+        // Downloaded or uploaded release packages are never needed again once an
+        // update succeeds; a failed one keeps its package for Retry and Rollback.
+        if ($success) {
+            $removed = self::removeDownloadedArchives();
+            if ($removed > 0) {
+                $details[] = "✓ Removed {$removed} downloaded update package(s)";
+                self::logUpdate('info', "Removed {$removed} downloaded update package(s) after successful update");
             }
         }
 
