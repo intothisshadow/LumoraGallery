@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - **Updates no longer leave the downloaded release package behind.** Every update, whether downloaded from GitHub or uploaded manually, kept its ZIP in the updates folder forever, so a site updated many times accumulated dozens of megabytes. After a successful update the package, and any leftovers from earlier updates, are now removed. A failed update keeps its package so Retry and Rollback still work.
+- **A successful update now removes its automatic backup.** The backup (a full database dump, a copy of `config.php` and the replaced files) used to stay in the updates folder until the next update, although Rollback can no longer use it once an update has succeeded. A failed update keeps its backup so Retry and Rollback still work. Full backups made from Admin → Updates are not affected.
 
 ---
 

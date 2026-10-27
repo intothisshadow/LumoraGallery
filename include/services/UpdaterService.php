@@ -1454,6 +1454,17 @@ class UpdaterService
     }
 
     /**
+     * Delete the update backup (database dump, config.php and replaced files).
+     *
+     * @return bool True when the backup directory is gone afterwards.
+     */
+    public static function removeUpdateBackup(): bool
+    {
+        self::removeDirectory(self::backupDir());
+        return !is_dir(self::backupDir());
+    }
+
+    /**
      * Delete every downloaded/uploaded release package (lumora-v*.zip) from the
      * updates directory, including leftovers from earlier updates.
      *
@@ -1547,6 +1558,18 @@ class UpdaterService
             if ($removed > 0) {
                 $details[] = "✓ Removed {$removed} downloaded update package(s)";
                 self::logUpdate('info', "Removed {$removed} downloaded update package(s) after successful update");
+            }
+        }
+
+        // Rollback needs the update lock, which a successful update releases, so
+        // the backup (a full database dump and config.php) has no further use.
+        if ($success && is_dir(self::backupDir())) {
+            if (self::removeUpdateBackup()) {
+                $details[] = '✓ Update backup removed';
+                self::logUpdate('info', 'Update backup removed after successful update');
+            } else {
+                $details[] = '⚠ Update backup could not be fully removed — delete cache/.updates/backup/ via FTP';
+                self::logUpdate('warning', 'Update backup could not be fully removed after successful update');
             }
         }
 
