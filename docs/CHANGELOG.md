@@ -6,12 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased]
+## [1.23.0] — 2026-11-06
+
+### Added
+
+- **The lightbox info box now shows the image ID.** The linking box on the public gallery (the `<>` button, for logged-in staff) has a new read-only "Image ID" field with just the number.
 
 ### Fixed
 
 - **Updates no longer leave the downloaded release package behind.** Every update, whether downloaded from GitHub or uploaded manually, kept its ZIP in the updates folder forever, so a site updated many times accumulated dozens of megabytes. After a successful update the package, and any leftovers from earlier updates, are now removed. A failed update keeps its package so Retry and Rollback still work.
 - **A successful update now removes its automatic backup.** The backup (a full database dump, a copy of `config.php` and the replaced files) used to stay in the updates folder until the next update, although Rollback can no longer use it once an update has succeeded. A failed update keeps its backup so Retry and Rollback still work. Full backups made from Admin → Updates are not affected.
+
+### Changed
+
+- **Admin sidebar: Logs is now the last link under Maintenance, and plugin pages sit under Plugins.** Links that plugins add to Maintenance (such as On-Demand Thumbnails) appear directly below Plugins, slightly indented.
+- **The README lists the supported PHP versions explicitly** (8.2, 8.3, 8.4 and 8.5, with 8.5 recommended).
 
 ---
 

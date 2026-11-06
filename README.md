@@ -22,7 +22,7 @@ Built from the ground up for fansites with huge collections, it combines a sleek
 
 | Requirement | Minimum |
 |---|---|
-| PHP | 8.2+ (PHP 8.5+ recommended) |
+| PHP | 8.2, 8.3, 8.4, or 8.5 (8.5 recommended) |
 | MySQL / MariaDB | 5.6+ / 10.0+ (MySQL 8.4+ or MariaDB 10.11+ recommended) |
 | PHP extensions | PDO, PDO_MySQL, Imagick (preferred) or GD |
 | Web server | Apache 2.4+, LiteSpeed/OpenLiteSpeed, or Nginx |
@@ -100,7 +100,7 @@ A dedicated cover image uploaded for a category or album (see [Administration](#
 - Category and album browsing with selectable layout (card grid or Coppermine-style list with recursive album and image counts)
 - Album view with sortable thumbnails (position, newest, oldest, most viewed, filename)
 - Pagination (configurable images per page)
-- Full-image lightbox via [PhotoSwipe 5](https://photoswipe.com/); logged-in staff additionally see a copyable image info panel with a direct URL and ready-to-paste embed HTML snippet
+- Full-image lightbox via [PhotoSwipe 5](https://photoswipe.com/); logged-in staff additionally see a copyable image info panel with a direct URL, ready-to-paste embed HTML and Markdown snippets, and the image ID
 - Image resolution displayed under each thumbnail
 - Hit counter for albums and images (session-throttled)
 - Special views: Most Viewed, Latest, Random

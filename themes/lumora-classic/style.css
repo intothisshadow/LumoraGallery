@@ -1,7 +1,7 @@
 /*
  * Theme Name: Lumora Classic
  * Author: Ariane
- * Version: 1.0.0
+ * Version: 1.0.1
  * Requires at least: 1.19.1
  */
 
@@ -1017,6 +1017,11 @@ html.lum-theme-transition *::after {
 
 .lum-lightbox-info-label:first-child {
   margin-top: 0;
+}
+
+/* Lightbox info panel: the field classes set display:block, which overrides the hidden attribute. */
+.lum-lightbox-info [hidden] {
+  display: none;
 }
 
 .lum-lightbox-info-url,

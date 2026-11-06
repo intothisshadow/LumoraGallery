@@ -271,10 +271,10 @@ function lum_admin_page(string $title, string $content, string $active = ''): ne
         ['label' => 'Maintenance', 'items' => [
             'migrate'      => ['icon' => '📥', 'label' => 'Import',                   'url' => 'migrate.php',      'permission' => 'site_configuration'],
             'updates'      => ['icon' => '🔔', 'label' => 'Updates',                     'url' => 'update.php',       'permission' => 'view_updates'],
-            'logs'         => ['icon' => '📜', 'label' => 'Logs',                     'url' => 'logs.php',         'permission' => 'site_configuration'],
             'tools'        => ['icon' => '🔧', 'label' => 'Tools',                    'url' => 'tools.php',        'permission' => 'maintenance_tools'],
             'plugins'      => ['icon' => '🧩', 'label' => 'Plugins',                  'url' => 'plugins.php',      'permission' => 'site_configuration'],
             'installation' => ['icon' => '🖥️', 'label' => 'Installation',             'url' => 'installation.php', 'permission' => 'site_configuration'],
+            'logs'         => ['icon' => '📜', 'label' => 'Logs',                     'url' => 'logs.php',         'permission' => 'site_configuration'],
         ]],
         ['label' => 'Users', 'items' => [
             'account' => ['icon' => '👤', 'label' => 'My Account', 'url' => 'account.php', 'permission' => null],
@@ -288,6 +288,31 @@ function lum_admin_page(string $title, string $content, string $active = ''): ne
     // HookService/PluginService. Applied before the permission filter below
     // so a plugin-added item's own 'permission' key is still honoured.
     $nav_sections = HookService::applyFilters('admin_nav_sections', $nav_sections);
+
+    // Maintenance: plugin-added items sit indented directly under Plugins;
+    // Logs stays last.
+    foreach ($nav_sections as &$nav_section) {
+        if ($nav_section['label'] !== 'Maintenance') continue;
+        $core_keys = ['migrate', 'updates', 'tools', 'plugins', 'installation', 'logs'];
+        $reordered = [];
+        $plugin_items = [];
+        foreach ($nav_section['items'] as $key => $item) {
+            if (!in_array($key, $core_keys, true)) {
+                $item['sub'] = true;
+                $plugin_items[$key] = $item;
+            }
+        }
+        foreach ($nav_section['items'] as $key => $item) {
+            if (isset($plugin_items[$key]) || $key === 'logs') continue;
+            $reordered[$key] = $item;
+            if ($key === 'plugins') $reordered += $plugin_items;
+        }
+        if (isset($nav_section['items']['logs'])) {
+            $reordered['logs'] = $nav_section['items']['logs'];
+        }
+        $nav_section['items'] = $reordered;
+    }
+    unset($nav_section);
 
     // 'permission' === null means every logged-in role may see the item
     // (dashboard, account); an array means any one of the listed permissions
@@ -346,7 +371,10 @@ function lum_admin_page(string $title, string $content, string $active = ''): ne
         }
 
         foreach ($visible_items as $key => $item) {
-            $cls = ($key === $active) ? ' class="active"' : '';
+            $classes = [];
+            if ($key === $active)          $classes[] = 'active';
+            if (!empty($item['sub']))      $classes[] = 'lum-admin-nav-subitem';
+            $cls = $classes ? ' class="' . implode(' ', $classes) . '"' : '';
             // 'href', when present, is used as-is (already an absolute or
             // base-relative URL) — used by plugin-added nav items, whose
             // page lives outside admin/ (e.g. plugins/<id>/admin/*.php).

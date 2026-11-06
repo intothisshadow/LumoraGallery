@@ -4,6 +4,23 @@ Long-term archive of completed work, migrated from TODO.md on release.
 
 ---
 
+## v1.23.0 — Released 2026-11-06
+
+### Added
+
+- **LG-083 — Lightbox info panel shows the image ID.** The `<>` linking box (logged-in staff) has a new read-only "Image ID" field, filled from the slide's `imageId` and hidden when missing. The bundled theme gained a `[hidden]` rule for the panel, since its field classes set `display:block` and overrode the `hidden` attribute (theme 1.0.1).
+
+### Changed
+
+- **Admin sidebar order.** Logs is last under Maintenance; items plugins add to Maintenance are grouped under Plugins with a slight indent (`lum-admin-nav-subitem`).
+- **README lists the supported PHP versions explicitly** (8.2–8.5, 8.5 recommended).
+
+### Fixed
+
+- **LG-081 — Downloaded update packages were never deleted.** After a successful update `UpdaterService::removeDownloadedArchives()` deletes every `lumora-v*.zip` in `cache/.updates/`, including leftovers from earlier updates; a failed update keeps its package so Retry and Rollback still work.
+- **LG-082 — The automatic update backup was left on disk after a successful update.** `UpdaterService::removeUpdateBackup()` removes `cache/.updates/backup/` (database dump, replaced-file copies, `config.php` copy) in the cleanup stage on success; a failed update keeps it. Full backups from Admin → Updates are the safety net, so there is no config option.
+
+
 ## v1.22.2 — Released 2026-10-27
 
 ### Fixed

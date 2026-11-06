@@ -254,6 +254,10 @@ html, body { height: 100%; }
   padding-left: 1.75rem;
 }
 
+.lum-admin-nav-sub li.lum-admin-nav-subitem a {
+  padding-left: 2.5rem;
+}
+
 .lum-admin-nav li a {
   display: block;
   padding: .65rem 1rem;
@@ -983,6 +987,9 @@ html, body { height: 100%; }
     display: none;
   }
   .lum-admin-nav-sub li a {
+    padding-left: 1rem;
+  }
+  .lum-admin-nav-sub li.lum-admin-nav-subitem a {
     padding-left: 1rem;
   }
   .lum-admin-nav li a {

@@ -942,6 +942,8 @@ HTML;
           '<textarea class="lum-lightbox-info-markdown" readonly rows="2"></textarea>' +
           '<span class="lum-lightbox-info-label lum-lightbox-info-shortcode-label" hidden>Shortcode</span>' +
           '<input type="text" class="lum-lightbox-info-url lum-lightbox-info-shortcode" readonly hidden>' +
+          '<span class="lum-lightbox-info-label lum-lightbox-info-image-id-label" hidden>Image ID</span>' +
+          '<input type="text" class="lum-lightbox-info-url lum-lightbox-info-image-id" readonly hidden>' +
           '<div class="lum-lightbox-info-actions">' +
             '<button type="button" class="lum-lightbox-info-copy">Copy HTML</button>' +
             '<button type="button" class="lum-lightbox-info-copy-md">Copy Markdown</button>' +
@@ -979,6 +981,13 @@ HTML;
       scLabel.hidden = !hasShortcode;
       scField.hidden = !hasShortcode;
       if (hasShortcode) scField.value = data.shortcode;
+
+      var idLabel = panel.querySelector('.lum-lightbox-info-image-id-label');
+      var idField = panel.querySelector('.lum-lightbox-info-image-id');
+      var hasId = data.imageId > 0;
+      idLabel.hidden = !hasId;
+      idField.hidden = !hasId;
+      if (hasId) idField.value = String(data.imageId);
 
       var probe = new Image();
       probe.onload = function () {
