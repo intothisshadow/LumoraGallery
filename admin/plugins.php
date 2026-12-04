@@ -403,17 +403,30 @@ function lumPluginGithubUpdate(id, name) {
 function lumPluginBulkDelete() {
   var ids = lumPluginSelectedIds();
   if (ids.length === 0) return;
-  if (!confirm('Permanently delete ' + ids.length + ' plugin' + (ids.length !== 1 ? 's' : '') + '? Their files will be removed from disk.\\n\\nThis cannot be undone.')) return;
-  document.getElementById('lum-plugin-bulk-delete').disabled = true;
-  lumPluginShowStatus('Deleting…', 'muted');
-  lumPluginPost('ajax_plugin_delete.php', '', ids, lumPluginHandleDeleteResult);
+  lumPluginAskDelete(ids, 'Permanently delete ' + ids.length + ' plugin' + (ids.length !== 1 ? 's' : '') + '? Their files will be removed from disk. This cannot be undone.');
 }
 
 /** Delete a single disabled plugin. Called via onclick on each row's Delete button. */
 function lumPluginSingleDelete(pluginId, confirmMsg) {
-  if (!confirm(confirmMsg || 'Delete this plugin? This cannot be undone.')) return;
+  lumPluginAskDelete([pluginId], confirmMsg || 'Delete this plugin? This cannot be undone.');
+}
+
+var lumPluginPendingDelete = [];
+
+/** Open the delete confirmation, with the data option off each time. */
+function lumPluginAskDelete(ids, message) {
+  lumPluginPendingDelete = ids;
+  document.getElementById('lum-plugin-delete-message').textContent = message;
+  document.getElementById('lum-plugin-delete-data').checked = false;
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('lum-plugin-delete-modal')).show();
+}
+
+function lumPluginConfirmDelete() {
+  var removeData = document.getElementById('lum-plugin-delete-data').checked;
+  bootstrap.Modal.getInstance(document.getElementById('lum-plugin-delete-modal')).hide();
+  document.getElementById('lum-plugin-bulk-delete').disabled = true;
   lumPluginShowStatus('Deleting…', 'muted');
-  lumPluginPost('ajax_plugin_delete.php', '', [pluginId], lumPluginHandleDeleteResult);
+  lumPluginPost('ajax_plugin_delete.php', removeData ? '&remove_data=1' : '', lumPluginPendingDelete, lumPluginHandleDeleteResult);
 }
 
 /** Bulk-activate or bulk-deactivate selected plugins. */
@@ -429,6 +442,31 @@ function lumPluginBulkToggle(doAction) {
   });
 }
 </script>
+HTML;
+
+    $modals_html .= <<<HTML
+<div class="modal fade" id="lum-plugin-delete-modal" tabindex="-1" aria-labelledby="lum-plugin-delete-title" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="lum-plugin-delete-title">Delete plugin</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p id="lum-plugin-delete-message"></p>
+        <div class="form-check">
+          <input type="checkbox" class="form-check-input" id="lum-plugin-delete-data">
+          <label class="form-check-label" for="lum-plugin-delete-data">Also delete the plugin's data</label>
+        </div>
+        <p class="text-muted small mb-0">Removes its database tables, saved settings and stored files. Gallery content, including anything an importer brought in, is kept. If you removed thumbnails while using On-Demand Thumbnails, run Admin &rarr; Tools &rarr; Regenerate Missing Thumbnails afterwards.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger" onclick="lumPluginConfirmDelete()">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
 HTML;
 }
 

@@ -22,10 +22,12 @@ Built from the ground up for fansites with huge collections, it combines a sleek
 
 | Requirement | Minimum |
 |---|---|
-| PHP | 8.2, 8.3, 8.4, or 8.5 (8.5 recommended) |
+| PHP | 8.3, 8.4, 8.5, or 8.6 (8.5 recommended) |
 | MySQL / MariaDB | 5.6+ / 10.0+ (MySQL 8.4+ or MariaDB 10.11+ recommended) |
 | PHP extensions | PDO, PDO_MySQL, Imagick (preferred) or GD |
 | Web server | Apache 2.4+, LiteSpeed/OpenLiteSpeed, or Nginx |
+
+PHP 8.2 is no longer tested or supported. Lumora does not yet refuse to run on it, but it reaches the end of its security support on 31 December 2026, so upgrade to 8.3 or later.
 
 Lumora is tested on MySQL 5.6, 5.7, 8.0, 8.4, and 9, and on MariaDB 10.0, 10.3, 10.4, 10.11, 11.4, and 11.8, and should install and run on all of them. Only database versions that their vendor still maintains are actively supported, though. If you have a problem on a version that has reached end of life, the advice will be to move to a currently supported release. Check the MySQL and MariaDB websites for which versions those are.
 
@@ -148,7 +150,7 @@ Building your own theme? See [`docs/THEME_DEVELOPMENT.md`](docs/THEME_DEVELOPMEN
 
 ## Plugins
 
-Lumora supports optional plugins that extend the gallery without modifying any core files. Feature plugins ship **disabled by default** and are managed from **Admin → Plugins** — enable, disable, or permanently delete one (deletion is only available once a plugin is disabled, and removes its files from disk); a selection checkbox on each row also allows bulk-activating, bulk-deactivating, or bulk-deleting several at once. A new plugin can be installed by uploading a `.zip` archive containing a `plugin.json`, and an already-installed plugin can be updated the same way from its own **Update** button. The bundled plugins can also be updated straight from GitHub without a full Lumora update: when a release carries a newer package, the plugin shows an **Update available** badge and an **Update** button (or click **Check for Updates** above the list). Each package's SHA-256 checksum is verified first, the plugin's settings and enabled state are kept, and a plugin that needs a newer Lumora is refused with a message to update Lumora first. The Dashboard and Admin → Updates also mention pending plugin updates.
+Lumora supports optional plugins that extend the gallery without modifying any core files. Feature plugins ship **disabled by default** and are managed from **Admin → Plugins** — enable, disable, or permanently delete one (deletion is only available once a plugin is disabled; it removes the plugin's files, and can optionally delete its database tables, settings and stored files too); a selection checkbox on each row also allows bulk-activating, bulk-deactivating, or bulk-deleting several at once. A new plugin can be installed by uploading a `.zip` archive containing a `plugin.json`, and an already-installed plugin can be updated the same way from its own **Update** button. The bundled plugins can also be updated straight from GitHub without a full Lumora update: when a release carries a newer package, the plugin shows an **Update available** badge and an **Update** button (or click **Check for Updates** above the list). Each package's SHA-256 checksum is verified first, the plugin's settings and enabled state are kept, and a plugin that needs a newer Lumora is refused with a message to update Lumora first. The Dashboard and Admin → Updates also mention pending plugin updates.
 
 Two feature plugins are included:
 

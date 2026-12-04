@@ -2,13 +2,15 @@
 
 An official Lumora Gallery plugin that migrates categories, albums, and image metadata from Coppermine Gallery (CPG 1.4–1.6) to Lumora.
 
-**Plugin version:** 1.3.0 **Requires Lumora:** 1.5.0+ **License:** GPL-3.0-or-later
+**Plugin version:** 1.4.0 **Requires Lumora:** 1.5.0+ **License:** GPL-3.0-or-later
 
 ---
 
 ## Enabling / disabling
 
 This plugin is listed on **Admin → Plugins** alongside feature plugins (badged **Importer**), enabled by default. Once you've finished migrating a gallery and don't need it live any more, disable it there — this hides the "Run Importer" button on **Admin → Import** without deleting anything, and it can be re-enabled at any time for a future migration.
+
+Deleting a disabled importer removes its files, including its logs. Imported categories, albums, and images are always kept. Ticking **Also delete the plugin's data** also removes the import status and import log entries from the database. If you reinstall the importer after that, it no longer warns that an import was already run, and running it again creates duplicate content.
 
 ---
 

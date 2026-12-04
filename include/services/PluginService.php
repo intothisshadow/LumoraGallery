@@ -26,10 +26,12 @@ declare(strict_types=1);
  *                                    enabled from admin/plugins.php; this is
  *                                    where the plugin creates its own tables.
  *   "deactivate": "deactivate.php" — required once, only when the plugin is
- *                                    disabled; intentionally never called
- *                                    automatically, so a plugin never drops
- *                                    its own data without a deliberate admin
- *                                    action.
+ *                                    disabled; must not drop the plugin's data.
+ *   "uninstall":  "uninstall.php"  — required only when an admin deletes the
+ *                                    plugin and asks for its data to go too;
+ *                                    removes its tables, settings and files
+ *                                    outside its own folder, and throws if it
+ *                                    cannot.
  *
  * Enabled/disabled state is stored per-plugin in {PREFIX}config under a
  * `plugin_enabled__{id}` key via LumoraConfig, the same mechanism every
@@ -76,7 +78,7 @@ class PluginService
      * @return list<array{id: string, type: string, name: string, version: string,
      *                     min_lumora: string, description: string, author: string,
      *                     admin_url: string, bootstrap: string, activate: string,
-     *                     deactivate: string, dir: string, manifest_path: string}>
+     *                     deactivate: string, uninstall: string, dir: string, manifest_path: string}>
      */
     public static function discoverAll(): array
     {
@@ -105,6 +107,7 @@ class PluginService
                     'bootstrap'   => '',
                     'activate'    => '',
                     'deactivate'  => '',
+                    'uninstall'   => '',
                 ];
                 $data['manifest_path'] = $manifest_path;
                 $data['dir']           = dirname($manifest_path) . DIRECTORY_SEPARATOR;
@@ -124,7 +127,7 @@ class PluginService
      * @return list<array{id: string, type: string, name: string, version: string,
      *                     min_lumora: string, description: string, author: string,
      *                     admin_url: string, bootstrap: string, activate: string,
-     *                     deactivate: string, dir: string, manifest_path: string}>
+     *                     deactivate: string, uninstall: string, dir: string, manifest_path: string}>
      */
     public static function discoverFeaturePlugins(): array
     {
@@ -141,7 +144,7 @@ class PluginService
      * @return list<array{id: string, type: string, name: string, version: string,
      *                     min_lumora: string, description: string, author: string,
      *                     admin_url: string, bootstrap: string, activate: string,
-     *                     deactivate: string, dir: string, manifest_path: string}>
+     *                     deactivate: string, uninstall: string, dir: string, manifest_path: string}>
      */
     public static function discoverManageablePlugins(): array
     {
@@ -236,9 +239,8 @@ class PluginService
     /**
      * Disable a plugin. Intentionally never touches the plugin's own data —
      * only its "deactivate" script (if declared) runs, for cleanup that
-     * stops short of dropping tables (e.g. clearing a cache). Removing data
-     * entirely is left to the admin deleting the plugin's folder and its
-     * own table by hand.
+     * stops short of dropping tables (e.g. clearing a cache). Data is only
+     * removed through deletePlugin()'s opt-in.
      *
      * @param array{id: string, dir: string, deactivate: string} $plugin
      */
@@ -274,12 +276,18 @@ class PluginService
      * even though $id only ever selects a directory already produced by
      * discoverAll()'s own glob(), never a raw caller-supplied path.
      *
+     * With $removeData, the plugin's "uninstall" script (if declared) runs
+     * first and its enabled flag is dropped afterwards. A failing script
+     * keeps the files, so the deletion can be retried.
+     *
+     * @param string|null $error Set to an admin-facing reason when data removal fails.
      * @return bool True on success; false if the plugin doesn't exist, is
-     *              still enabled, or its directory fails the path-safety
-     *              check or can't be removed.
+     *              still enabled, its directory fails the path-safety
+     *              check or can't be removed, or its data can't be removed.
      */
-    public static function deletePlugin(string $id): bool
+    public static function deletePlugin(string $id, bool $removeData = false, ?string &$error = null): bool
     {
+        $error = null;
         $plugin = null;
         foreach (self::discoverAll() as $p) {
             if ($p['id'] === $id) {
@@ -301,8 +309,44 @@ class PluginService
             return false;
         }
 
+        if ($removeData && !self::runUninstall($plugin)) {
+            $error = 'its data could not be removed, so its files were kept. See the server error log.';
+            return false;
+        }
+
         UpdaterService::removeDirectory($dir);
-        return !is_dir($dir);
+        if (is_dir($dir)) {
+            return false;
+        }
+
+        if ($removeData) {
+            LumoraConfig::delete(self::configKey($id));
+        }
+        return true;
+    }
+
+    /**
+     * @param array{id: string, dir: string, uninstall: string} $plugin
+     */
+    private static function runUninstall(array $plugin): bool
+    {
+        if ($plugin['uninstall'] === '') {
+            return true;
+        }
+
+        $path = $plugin['dir'] . $plugin['uninstall'];
+        if (!is_file($path)) {
+            error_log('Lumora: plugin "' . $plugin['id'] . '" declares a missing uninstall script.');
+            return false;
+        }
+
+        try {
+            require $path;
+        } catch (\Throwable $e) {
+            error_log('Lumora: plugin "' . $plugin['id'] . '" uninstall failed: ' . $e->getMessage());
+            return false;
+        }
+        return true;
     }
 
     /**

@@ -61,6 +61,15 @@ class LumoraConfig
     }
 
     /**
+     * Remove a config row and its cached value.
+     */
+    public static function delete(string $key): void
+    {
+        unset(self::$cache[$key]);
+        LumoraDB::query('DELETE FROM `{PREFIX}config` WHERE name = ?', [$key]);
+    }
+
+    /**
      * Boolean-style config keys: stored as '1' or '0' only.
      * Shared by sanitizeValue() below.
      */

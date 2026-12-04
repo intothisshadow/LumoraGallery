@@ -6,11 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased]
+## [1.24.0] — 2026-12-04
 
 ### Added
 
+- **Delete a plugin's data along with it.** The delete confirmation on Admin → Plugins has a new **Also delete the plugin's data** option, off by default. For the Coppermine Importer it removes the import status and log entries; for Visitor Stats it drops the pageview log and country data; for On-Demand Thumbnails it removes the `albums/.htaccess` rule, settings and cache files. Gallery content is never removed. The Coppermine Importer is now 1.4.0, Visitor Stats 1.1.0 and On-Demand Thumbnails 0.4.0.
 - **Visitor Stats: views by country.** Import MaxMind's free GeoLite2 Country CSV download (upload it, or point to it on the server) under Visitor Stats → Country Data. New pageviews then store a two-letter country code, never the address, and the stats page lists views by country for the selected period. Nothing is bundled or downloaded, IPv4 only, and administrators are reminded when the data is more than six months old.
+
+### Changed
+
+- **Supported PHP versions are now 8.3 to 8.6.** PHP 8.6 is added; the full test suite passes on 8.6.0. PHP 8.2 is no longer tested or supported: the installer and updater still accept it, but upgrading is recommended.
 
 ### Fixed
 

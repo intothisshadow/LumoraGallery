@@ -7,7 +7,8 @@ declare(strict_types=1);
  * directories from disk, backing both the per-row Delete button and the
  * Delete Selected bulk action on admin/plugins.php.
  *
- * POST params: ids[] (string plugin id, up to 100), csrf_token (string)
+ * POST params: ids[] (string plugin id, up to 100), remove_data ('1' to also
+ *              delete each plugin's data), csrf_token (string)
  * Response:    JSON { deleted: int, errors: string[] }
  *
  * @package    LumoraGallery
@@ -51,6 +52,8 @@ if (count($ids) > 100) {
     $ids = array_slice($ids, 0, 100);
 }
 
+$remove_data = ($_POST['remove_data'] ?? '') === '1';
+
 $plugins_by_id = [];
 foreach (PluginService::discoverAll() as $p) {
     $plugins_by_id[$p['id']] = $p;
@@ -74,10 +77,11 @@ foreach ($ids as $id) {
         continue;
     }
 
-    if (PluginService::deletePlugin($id)) {
+    $error = null;
+    if (PluginService::deletePlugin($id, $remove_data, $error)) {
         $deleted++;
     } else {
-        $errors[] = $plugin['name'] . ': could not be deleted. Check folder permissions.';
+        $errors[] = $plugin['name'] . ': ' . ($error ?? 'could not be deleted. Check folder permissions.');
     }
 }
 

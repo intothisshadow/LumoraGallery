@@ -4,6 +4,25 @@ Long-term archive of completed work, migrated from TODO.md on release.
 
 ---
 
+## v1.24.0 — Released 2026-12-04
+
+### Added
+
+- **LG-088 — Optionally delete a plugin's data when deleting it.** New `uninstall` manifest script, run only when the administrator ticks **Also delete the plugin's data** (off by default, single and bulk delete); a failure keeps the plugin's files. Uninstall scripts for On-Demand Thumbnails (0.4.0), Visitor Stats (1.1.0) and the Coppermine Importer (1.4.0). Gallery content is never removed.
+- **LG-085 — Visitor Stats: views by country.** The administrator imports MaxMind's GeoLite2 Country CSV download (upload or a server path) in resumable batches; the data lives under protected `cache/` storage and replaces the old set only when an import finishes. Only a two-letter code is stored with each pageview. IPv4 only; data older than six months is flagged.
+
+### Changed
+
+- **PHP 8.6 is listed as supported** in the README requirements.
+- **LG-089 — PHP 8.2 is no longer tested or supported.** The README lists PHP 8.3 to 8.6. `LUMORA_MIN_PHP` stays 8.2.0 by decision, so 8.2 sites can still install and update.
+- **LG-087 — PHP support notice** published with the release notes: PHP 8.2 will no longer be tested or supported going forward, 8.3–8.5 are recommended, and PHP 8.6 support is announced.
+
+### Fixed
+
+- **LG-086 — A failed database connection answered 200.** It now answers 503 with `Retry-After` and no-cache headers, with a "try again shortly" message (JSON for background requests), after one retry for a full connection limit.
+- **LG-084 — Copied or restored sites shared one install ping ID.** The ID is replaced when the configured `base_url` changes; the hash used to detect this stays local.
+
+
 ## v1.23.0 — Released 2026-11-06
 
 ### Added

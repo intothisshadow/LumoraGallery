@@ -25,7 +25,7 @@ MaxMind updates the data regularly. Lumora does not check for new releases, but 
 
 ## Disabling
 
-Turn it off from **Admin → Plugins** — this stops it running immediately but leaves its collected data in place, so re-enabling later picks up right where it left off. Deleting the plugin removes its files only: remove the country data first, and drop the `stats_hits` database table (with your table prefix) if you also want the logged pageviews gone.
+Turn it off from **Admin → Plugins** — this stops it running immediately but leaves its collected data in place, so re-enabling later picks up right where it left off. Deleting the plugin removes its files and keeps the data, unless you tick **Also delete the plugin's data** in the confirmation: that drops the pageview log and removes the imported country data.
 
 ---
 

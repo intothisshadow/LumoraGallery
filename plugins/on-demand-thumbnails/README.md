@@ -103,6 +103,8 @@ Two things to know: **Admin → Tools → Regenerate Missing Thumbnails** and th
 
 Delete the `albums/.htaccess` file, then use **Admin → Tools → Regenerate Missing Thumbnails** to recreate any stored thumbnail files you'd deleted. Everything returns to normal static-file thumbnail serving with no other trace of this plugin having been there.
 
+If you are removing the plugin altogether, disable it and delete it from **Admin → Plugins** with **Also delete the plugin's data** ticked: that removes the rewrite rule, the saved settings and the cache files for you. Regenerate the missing thumbnails afterwards.
+
 ## Monitoring for errors
 
 Every failure — the plugin being disabled, a request that fails its path/traversal validation, a disallowed file type, or a thumbnail that actually failed to generate — is logged to `plugins/on-demand-thumbnails/errors.log`, right next to this file. It's kept separate from your account's shared server error log deliberately, since a reseller account hosting several domains otherwise mixes every site's unrelated errors into one place, making it hard to see just this plugin's activity. The log file itself isn't web-accessible — it's blocked by the same root `.htaccess` rule that denies all `*.log` files site-wide.

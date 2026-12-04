@@ -62,6 +62,11 @@ Lumora/
 ├── include/                    Core PHP includes
 │   ├── services/               Static service classes (business logic layer)
 │   │   ├── LumoraConfig.php    Config cache — load(), get(), set()
+│   │   ├── DatabaseUnavailableResponse.php  The retryable 503 answer sent when the database can't be reached
+│   │   ├── LogService.php      Admin event log ({PREFIX}admin_log) — logins, staff account and plugin changes
+│   │   ├── AdminAlertService.php  Condensed alerts at the top of the admin sidebar (cache-only, filterable by plugins)
+│   │   ├── PluginUpdateService.php  Updates bundled plugins from GitHub release packages, independently of a core update
+│   │   ├── ThemeUpdateService.php   The same for the bundled theme, versioned by its stylesheet's Version: header
 │   │   ├── GalleryService.php  Category, album, image, stats, visitor-tracking queries
 │   │   ├── ThumbnailService.php Thumbnail generation, resizing, metadata, batch-add, category/album cover upload validation and storage
 │   │   ├── ThemeRenderer.php   All HTML output: pages, grids, breadcrumbs, lightbox
@@ -93,7 +98,10 @@ Lumora/
 │   │   ├── Migration0005_CreateAlbumAssignmentsTable.php  Creates {PREFIX}album_assignments table for contributor album access
 │   │   ├── Migration0006_AddUploadedByToImages.php  Adds uploaded_by column to images for per-image ownership enforcement
 │   │   ├── Migration0007_CreateGroupsTables.php  Creates {PREFIX}groups / {PREFIX}group_permissions tables; widens users.role from ENUM to varchar
-│   │   └── Migration0008_AddCoverImageToCategoriesAndAlbums.php  Adds cover_image column to categories/albums for admin-uploaded dedicated covers
+│   │   ├── Migration0008_AddCoverImageToCategoriesAndAlbums.php  Adds cover_image column to categories/albums for admin-uploaded dedicated covers
+│   │   ├── Migration0009_AddDisplayNameToUsers.php  Adds the public-facing display_name column to users
+│   │   ├── Migration0010_CreateAdminLogTable.php  Creates the {PREFIX}admin_log table
+│   │   └── Migration0011_RenameDefaultTheme.php  Switches the active theme from the old `default` slug to `lumora-classic`
 │   ├── bootstrap.php           Load order, constants
 │   ├── db.php                  PDO singleton (LumoraDB)
 │   ├── functions.php           Utility helpers and legacy forwarding wrappers
@@ -108,6 +116,7 @@ Lumora/
 │   │   ├── CoppermineImporter.php  Core importer class (categories, albums, images, cover sync)
 │   │   ├── plugin.json         Plugin manifest (consumed by admin/migrate.php)
 │   │   ├── version.php         Single source of truth for plugin version
+│   │   ├── uninstall.php       Removes the import status and log rows when deleted with its data
 │   │   ├── README.md           Plugin documentation and Metadata Sync tool reference
 │   │   └── admin/              Plugin admin pages
 │   │       ├── index.php       Four-step import wizard
@@ -120,11 +129,20 @@ Lumora/
 │   │   ├── version.php         Plugin version + pageview retention constant
 │   │   ├── activate.php        Creates {PREFIX}stats_hits — runs once, only when the plugin is enabled
 │   │   ├── bootstrap.php       Registers this plugin's hooks — runs on every request while enabled
+│   │   ├── uninstall.php       Drops the pageview log, country data and setting when deleted with its data
 │   │   ├── README.md           Plugin documentation
 │   │   └── admin/
 │   │       ├── stats.php       Visitor Stats admin page (trend chart, top images/albums, top referrers, countries, who's online)
 │   │       ├── geoip.php       Country data import/removal (needs site_configuration)
 │   │       └── ajax_geoip_step.php  Runs one import batch
+│   ├── on-demand-thumbnails/   Experimental: thumbnails generated on request instead of stored (type: feature; disabled by default)
+│   │   ├── thumb.php           Standalone entry point reached through the albums/.htaccess rewrite rule
+│   │   ├── OnDemandThumbnailService.php  Thumbnail generation, caching headers, .htaccess rule install/remove
+│   │   ├── OnDemandRateLimitService.php  Per-IP request limiter for thumb.php
+│   │   ├── OnDemandDeleteJobService.php  Job store for the chunked thumbnail batch delete
+│   │   ├── plugin.json, version.php, bootstrap.php, uninstall.php, README.md
+│   │   ├── admin/              settings.php, ajax_delete_thumbs.php
+│   │   └── tools/              Command-line thumbnail deletion scripts
 │   └── lumora-press-shortcodes/ Ready-to-copy [lumora_gallery_album] shortcode display (type: feature — hooks into core via HookService; disabled by default)
 │       ├── LumoraPressShortcodesService.php  Stateless shortcode text/HTML builders — no database access
 │       ├── plugin.json         Plugin manifest (consumed by admin/plugins.php)
@@ -132,9 +150,10 @@ Lumora/
 │       ├── bootstrap.php       Registers this plugin's hooks — runs on every request while enabled
 │       └── README.md           Plugin documentation
 ├── themes/                     Theme folders
-│   └── default/
+│   └── lumora-classic/
 │       ├── template.html       Bootstrap 5 base template
-│       └── style.css           Gallery styles
+│       ├── style.css           Gallery styles
+│       └── preview.jpg         Theme card screenshot
 ├── ajax_hit.php                Public image view counter endpoint (fire-and-forget POST)
 ├── album.php                   Public album view (pagination, sort, lightbox)
 ├── index.php                   Public home, category browse, special views
@@ -182,7 +201,7 @@ Feature plugins hook into two small core services:
   request, after config is loaded — requires the `bootstrap.php` of every enabled, compatible
   feature plugin so it can register its hooks. `PluginService::deletePlugin()` permanently
   removes a disabled plugin's directory from disk (refuses to touch an enabled plugin, and
-  verifies the target directory resolves to a direct child of `LUMORA_PLUGINS_PATH` first).
+  verifies the target directory resolves to a direct child of `LUMORA_PLUGINS_PATH` first). When the admin also asks for the plugin's data to be deleted, it runs the `uninstall` script before removing the files (a throwing script keeps them) and drops the `plugin_enabled__{id}` setting.
 
 A feature plugin's manifest may declare, relative to its own folder:
 
@@ -191,6 +210,7 @@ A feature plugin's manifest may declare, relative to its own folder:
 | `bootstrap` | Every request, while enabled | Registers hooks only — must never write to the database itself |
 | `activate` | Once, the moment the plugin is enabled | Creates the plugin's own database table(s) |
 | `deactivate` | Once, the moment the plugin is disabled | Optional cleanup that stops short of dropping data |
+| `uninstall` | On deletion, only when the admin asks for the data to go too | Removes the plugin's tables, settings and files outside its folder; throws if it can't |
 
 Current extension points: `lumora_pageview` (action — fires on every public pageview with
 `(string $type, int $item_id)`), `admin_nav_sections` (filter — a plugin can add its own
