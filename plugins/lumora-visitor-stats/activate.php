@@ -20,6 +20,10 @@ declare(strict_types=1);
 
 if (!defined('LUMORA_ENTRY')) exit('Direct access denied.');
 
+require_once __DIR__ . '/version.php';
+require_once __DIR__ . '/VisitorStatsGeoIpService.php';
+require_once __DIR__ . '/VisitorStatsService.php';
+
 $prefix = LumoraDB::prefix();
 $table  = LumoraDB::table('stats_hits');
 
@@ -36,6 +40,7 @@ if ($exists === 0) {
             `item_id`       int UNSIGNED     NOT NULL DEFAULT 0,
             `referrer_host` varchar(255)     DEFAULT NULL,
             `ip_hash`       char(64)         DEFAULT NULL,
+            `country`       char(2)          DEFAULT NULL,
             `viewed_at`     datetime         NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (`id`),
             KEY `viewed_at` (`viewed_at`),
@@ -44,3 +49,5 @@ if ($exists === 0) {
           COMMENT='Pageview log for the Visitor Stats plugin'"
     );
 }
+
+VisitorStatsService::ensureSchema(true);

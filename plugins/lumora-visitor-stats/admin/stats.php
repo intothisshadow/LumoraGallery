@@ -24,6 +24,7 @@ $_lumora_root = dirname(dirname(dirname(__DIR__)));
 require_once $_lumora_root . '/include/bootstrap.php';
 require_once $_lumora_root . '/admin/includes/admin_helpers.php';
 require_once dirname(__DIR__) . '/version.php';
+require_once dirname(__DIR__) . '/VisitorStatsGeoIpService.php';
 require_once dirname(__DIR__) . '/VisitorStatsService.php';
 
 lumora_require_login();
@@ -46,6 +47,7 @@ $series  = VisitorStatsService::getVisitsOverTime($days);
 $top_img = VisitorStatsService::getTopImages($days, 5);
 $top_alb = VisitorStatsService::getTopAlbums($days, 5);
 $top_ref = VisitorStatsService::getTopReferrers($days, 5);
+$top_cty = VisitorStatsService::getTopCountries($days, 10);
 $online  = GalleryService::getOnlineStats();
 
 // ── Summary cards ─────────────────────────────────────────────────────────────
@@ -167,6 +169,39 @@ $lists_html = <<<HTML
 </div>
 HTML;
 
+// ── Countries ─────────────────────────────────────────────────────────────────
+$geo_url    = h(lumora_base_url() . 'plugins/lumora-visitor-stats/admin/geoip.php');
+$can_import = lumora_has_permission('site_configuration');
+$has_data   = VisitorStatsGeoIpService::rangeCount() > 0;
+
+$cty_items = '';
+foreach ($top_cty as $row) {
+    $cty_items .= '<li class="list-group-item d-flex justify-content-between align-items-center">'
+        . '<span class="text-truncate">' . h(VisitorStatsService::countryName((string) $row['code'])) . '</span>'
+        . '<span class="badge bg-primary rounded-pill">' . number_format((int) $row['count']) . '</span></li>';
+}
+if ($cty_items === '' && $has_data) {
+    $cty_items = '<li class="list-group-item text-muted small">No views with a known country in this range.</li>';
+}
+
+$countries_html = '<div class="mt-4"><div class="d-flex justify-content-between align-items-center mb-2">'
+    . '<h6 class="mb-0">Views by Country</h6>'
+    . ($can_import ? '<a href="' . $geo_url . '" class="btn btn-sm btn-outline-primary">Country Data</a>' : '')
+    . '</div>';
+if (!$has_data) {
+    $countries_html .= '<p class="text-muted small">No country data is loaded, so new views are logged without a country. '
+        . ($can_import
+            ? '<a href="' . $geo_url . '">Import a free GeoLite2 Country download</a> to add it.'
+            : 'An administrator can add it from a free GeoLite2 Country download.')
+        . '</p>';
+}
+if ($cty_items !== '') {
+    $countries_html .= '<ul class="list-group list-group-flush">' . $cty_items . '</ul>'
+        . '<p class="text-muted small mt-2">This product includes GeoLite2 data created by MaxMind, available from '
+        . '<a href="https://www.maxmind.com" rel="noopener noreferrer" target="_blank">https://www.maxmind.com</a>.</p>';
+}
+$countries_html .= '</div>';
+
 // ── Who Is Online ─────────────────────────────────────────────────────────────
 $online_html = <<<HTML
 <div class="row row-cols-2 g-3 mt-1 mb-4">
@@ -186,6 +221,6 @@ $online_html = <<<HTML
 HTML;
 
 $content = $summary_html . $range_tabs . '<div class="lum-adm-stat mb-4">' . $chart_html . '</div>'
-    . $lists_html . '<h5 class="mt-4 mb-3">Who Is Online</h5>' . $online_html;
+    . $lists_html . $countries_html . '<h5 class="mt-4 mb-3">Who Is Online</h5>' . $online_html;
 
 lum_admin_page('Visitor Stats', $content, 'lumora_visitor_stats');

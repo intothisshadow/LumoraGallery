@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Visitor Stats: views by country.** Import MaxMind's free GeoLite2 Country CSV download (upload it, or point to it on the server) under Visitor Stats → Country Data. New pageviews then store a two-letter country code, never the address, and the stats page lists views by country for the selected period. Nothing is bundled or downloaded, IPv4 only, and administrators are reminded when the data is more than six months old.
+
 ### Fixed
 
 - **Anonymous install ping: one install ID per site.** A restored backup or copied folder reported under the original gallery's ID. The ID is now replaced when the configured site address changes; the hash used to detect this stays in your database and is never sent.

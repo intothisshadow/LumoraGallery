@@ -31,12 +31,52 @@ class VisitorStatsService
         'preview', 'headless', 'monitor', 'pingdom', 'uptime',
     ];
 
+    /** Config key recording that the stats table has the current columns. */
+    private const CFG_SCHEMA = 'visitor_stats_schema';
+
+    private const SCHEMA_VERSION = '2';
+
+    /**
+     * Add the country column to a table created by an earlier plugin version.
+     * activate.php only runs when the plugin is enabled, so bootstrap.php
+     * calls this too; once recorded in config it costs no query.
+     *
+     * @param bool $verify Check the table even when config says it is current.
+     */
+    public static function ensureSchema(bool $verify = false): void
+    {
+        if (!$verify && self::hasCountryColumn()) return;
+
+        try {
+            $table = LumoraDB::table('stats_hits');
+            $columns = LumoraDB::fetchAll(
+                'SELECT COLUMN_NAME AS name FROM INFORMATION_SCHEMA.COLUMNS
+                  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+                [$table]
+            );
+            if ($columns === []) return;
+
+            if (!in_array('country', array_column($columns, 'name'), true)) {
+                LumoraDB::query('ALTER TABLE `{PREFIX}stats_hits` ADD COLUMN `country` char(2) DEFAULT NULL');
+            }
+            LumoraConfig::set(self::CFG_SCHEMA, self::SCHEMA_VERSION);
+        } catch (\Throwable $e) {
+            error_log('Lumora: Visitor Stats table upgrade failed: ' . $e->getMessage());
+        }
+    }
+
+    private static function hasCountryColumn(): bool
+    {
+        return LumoraConfig::get(self::CFG_SCHEMA, '') === self::SCHEMA_VERSION;
+    }
+
     /**
      * Log one pageview to {PREFIX}stats_hits.
      *
      * No-ops on an empty User-Agent or one matching a known bot pattern. The
-     * visitor's IP is stored only as a SHA-256 hash (never raw), and the
-     * referrer is reduced to its host only (never a full URL/query string).
+     * visitor's IP is stored only as a SHA-256 hash (never raw), plus a
+     * two-letter country code when country data is loaded, and the referrer
+     * is reduced to its host only (never a full URL/query string).
      * Also opportunistically prunes rows older than
      * LUMORA_VISITOR_STATS_RETENTION_DAYS (roughly 1 in 200 calls).
      *
@@ -67,13 +107,18 @@ class VisitorStatsService
             }
         }
 
+        $row = [
+            'item_type'     => substr($type, 0, 16),
+            'item_id'       => max(0, $item_id),
+            'referrer_host' => $referrer_host,
+            'ip_hash'       => $ip_hash,
+        ];
+
         try {
-            LumoraDB::insert('stats_hits', [
-                'item_type'     => substr($type, 0, 16),
-                'item_id'       => max(0, $item_id),
-                'referrer_host' => $referrer_host,
-                'ip_hash'       => $ip_hash,
-            ]);
+            if (self::hasCountryColumn()) {
+                $row['country'] = VisitorStatsGeoIpService::countryFor($ip);
+            }
+            LumoraDB::insert('stats_hits', $row);
         } catch (\Throwable) {
             // Table missing (activation never ran, or ran before an older
             // version of this plugin) — fail silently rather than break the
@@ -198,6 +243,56 @@ class VisitorStatsService
         } catch (\Throwable) {
             return [];
         }
+    }
+
+    /**
+     * Return views per country over the last $days days. Views without a
+     * known country are left out.
+     *
+     * @return list<array{code: string, count: int}>
+     */
+    public static function getTopCountries(int $days, int $limit): array
+    {
+        try {
+            return LumoraDB::fetchAll(
+                'SELECT country AS code, COUNT(*) AS count
+                   FROM `{PREFIX}stats_hits`
+                  WHERE country IS NOT NULL AND viewed_at >= NOW() - INTERVAL ? DAY
+                  GROUP BY country
+                  ORDER BY count DESC, country
+                  LIMIT ?',
+                [max(1, $days), max(1, $limit)]
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /** English country name for a two-letter code; the code itself without ext-intl. */
+    public static function countryName(string $code): string
+    {
+        $name = class_exists('Locale') ? (string) \Locale::getDisplayRegion('-' . $code, 'en') : '';
+        return $name !== '' ? $name : $code;
+    }
+
+    /**
+     * Add a sidebar alert when the imported country data is old. Registered on
+     * the 'admin_sidebar_alerts' filter, so it only appears while tracking is on.
+     *
+     * @param list<array{variant: string, url: string, title: string, label: string}> $alerts
+     * @return list<array{variant: string, url: string, title: string, label: string}>
+     */
+    public static function addStaleDataAlert(array $alerts): array
+    {
+        if (lumora_has_permission('site_configuration') && VisitorStatsGeoIpService::isStale()) {
+            $alerts[] = [
+                'variant' => 'warning',
+                'url'     => lumora_base_url() . 'plugins/lumora-visitor-stats/admin/geoip.php',
+                'title'   => 'The country data for Visitor Stats was imported more than six months ago. Import a newer GeoLite2 download.',
+                'label'   => '<strong>Country data</strong> is out of date',
+            ];
+        }
+        return $alerts;
     }
 
     /**

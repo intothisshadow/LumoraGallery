@@ -114,14 +114,17 @@ Lumora/
 │   │       ├── ajax_import.php AJAX chunk processor for import steps
 │   │       └── sync_metadata.php Post-import cover-thumbnail sync tool
 │   ├── lumora-visitor-stats/   Jetpack-style traffic overview (type: feature — hooks into core via HookService; disabled by default)
-│   │   ├── VisitorStatsService.php  Pageview logging + summary/trend/top-content/referrer queries, own {PREFIX}stats_hits table
+│   │   ├── VisitorStatsService.php  Pageview logging + summary/trend/top-content/referrer/country queries, own {PREFIX}stats_hits table
+│   │   ├── VisitorStatsGeoIpService.php  GeoLite2 CSV import (batched) and IPv4 country lookup, data in cache/.visitor_stats/
 │   │   ├── plugin.json         Plugin manifest (consumed by admin/plugins.php)
 │   │   ├── version.php         Plugin version + pageview retention constant
 │   │   ├── activate.php        Creates {PREFIX}stats_hits — runs once, only when the plugin is enabled
 │   │   ├── bootstrap.php       Registers this plugin's hooks — runs on every request while enabled
 │   │   ├── README.md           Plugin documentation
 │   │   └── admin/
-│   │       └── stats.php       Visitor Stats admin page (trend chart, top images/albums, top referrers, who's online)
+│   │       ├── stats.php       Visitor Stats admin page (trend chart, top images/albums, top referrers, countries, who's online)
+│   │       ├── geoip.php       Country data import/removal (needs site_configuration)
+│   │       └── ajax_geoip_step.php  Runs one import batch
 │   └── lumora-press-shortcodes/ Ready-to-copy [lumora_gallery_album] shortcode display (type: feature — hooks into core via HookService; disabled by default)
 │       ├── LumoraPressShortcodesService.php  Stateless shortcode text/HTML builders — no database access
 │       ├── plugin.json         Plugin manifest (consumed by admin/plugins.php)

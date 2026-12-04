@@ -22,7 +22,10 @@ declare(strict_types=1);
 if (!defined('LUMORA_ENTRY')) exit('Direct access denied.');
 
 require_once __DIR__ . '/version.php';
+require_once __DIR__ . '/VisitorStatsGeoIpService.php';
 require_once __DIR__ . '/VisitorStatsService.php';
+
+VisitorStatsService::ensureSchema();
 
 // ── Log every public pageview ────────────────────────────────────────────────
 HookService::addAction('lumora_pageview', [VisitorStatsService::class, 'logPageview']);
@@ -49,6 +52,9 @@ HookService::addFilter('admin_nav_sections', static function (array $sections): 
     array_unshift($sections, ['label' => null, 'items' => ['lumora_visitor_stats' => $item]]);
     return $sections;
 });
+
+// ── Reminder when the country data is old ────────────────────────────────────
+HookService::addFilter('admin_sidebar_alerts', [VisitorStatsService::class, 'addStaleDataAlert']);
 
 // ── Dashboard mini widget ────────────────────────────────────────────────────
 HookService::addFilter('admin_dashboard_widgets_html', static function (string $html): string {
