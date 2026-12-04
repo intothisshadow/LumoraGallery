@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- **Full backups are now named `lumora-gallery-backup-v{version}-{date}-{time}.zip`** instead of `lumora-backup-…`, so a downloaded backup says which application it came from. Existing backups keep their names and still work.
+
+---
+
 ## [1.24.0] — 2026-12-04
 
 ### Added

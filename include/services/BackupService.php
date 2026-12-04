@@ -147,7 +147,7 @@ class BackupService
 
         $version   = LUMORA_VERSION;
         $timestamp = time();
-        $filename  = 'lumora-backup-v' . preg_replace('/[^A-Za-z0-9._-]/', '_', $version)
+        $filename  = 'lumora-gallery-backup-v' . preg_replace('/[^A-Za-z0-9._-]/', '_', $version)
             . '-' . date('Ymd-His', $timestamp) . '.zip';
         $path      = self::backupsDir() . $filename;
 
