@@ -34,6 +34,12 @@ class LumoraDB
      */
     private static int $txDepth = 0;
 
+    /** Too many connections (server-wide) and max_user_connections reached: both clear on their own. */
+    private const CONNECTION_LIMIT_ERRORS = [1040, 1203];
+
+    /** Kept short, because a waiting request holds a PHP worker during exactly the bursts that cause this. */
+    private const RETRY_DELAY_MICROSECONDS = 300_000;
+
     // ── Connection ────────────────────────────────────────────────────────────
 
     public static function connect(
@@ -56,10 +62,45 @@ class LumoraDB
         ];
 
         try {
-            self::$pdo = new PDO($dsn, $user, $pass, $options);
+            self::$pdo = self::openWithRetry(
+                static fn (): PDO => new PDO($dsn, $user, $pass, $options),
+                usleep(...)
+            );
         } catch (PDOException $e) {
             throw new RuntimeException('PDO: ' . $e->getMessage(), (int) $e->getCode(), $e);
         }
+    }
+
+    /**
+     * Open a connection, trying once more after a short wait when the only
+     * problem is a full connection limit. Public so the policy can be tested
+     * without a database server.
+     *
+     * @param Closure(): PDO     $open
+     * @param Closure(int): void $wait Receives microseconds.
+     */
+    public static function openWithRetry(Closure $open, Closure $wait): PDO
+    {
+        try {
+            return $open();
+        } catch (PDOException $e) {
+            if (!self::isConnectionLimit($e)) {
+                throw $e;
+            }
+
+            $wait(self::RETRY_DELAY_MICROSECONDS);
+
+            return $open();
+        }
+    }
+
+    private static function isConnectionLimit(PDOException $e): bool
+    {
+        $code = (int) ($e->errorInfo[1] ?? $e->getCode());
+
+        // 1226 is how a limit set on the account itself is reported; it also covers hourly quotas.
+        return in_array($code, self::CONNECTION_LIMIT_ERRORS, true)
+            || ($code === 1226 && str_contains($e->getMessage(), 'max_user_connections'));
     }
 
     public static function pdo(): PDO

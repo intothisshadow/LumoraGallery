@@ -226,6 +226,10 @@ Nothing else in Lumora Gallery core sets a cookie, and there is no visitor-facin
 
 ---
 
+## When the Database Is Unavailable
+
+If the gallery can't connect to its database, visitors are asked to try again shortly (status 503), and the cause is written to your PHP error log, starting `Lumora: database connection error`. A message about `max_user_connections` or "Too many connections" means more requests were running at once than your host allows: the gallery tries once more before giving up, and your settings are fine. Any other cause usually points to the database settings in `config.php` or to the database server itself.
+
 ## LiteSpeed Support
 
 Lumora automatically detects LiteSpeed and OpenLiteSpeed and can take advantage of a couple of server-specific optimizations, while remaining fully functional on Apache, nginx, Caddy, or any other web server — none of this requires LiteSpeed, and nothing here is required for normal operation.

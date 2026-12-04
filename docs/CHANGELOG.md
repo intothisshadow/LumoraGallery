@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- **A failed database connection is now reported as an error.** The gallery answered with status 200 and a message blaming `config.php`, so monitoring, search engines, and caches could treat it as a normal page or image. It now sends status 503 with `Retry-After`, forbids caching, and shows "try again shortly" (as JSON for background requests). A full connection limit is retried once after a short wait. The cause is still written to the PHP error log.
+
+---
+
 ## [1.23.0] — 2026-11-06
 
 ### Added

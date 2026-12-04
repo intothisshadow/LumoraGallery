@@ -77,7 +77,8 @@ try {
     LumoraDB::connect(DB_HOST, DB_NAME, DB_USER, DB_PASS, DB_PREFIX, DB_CHARSET);
 } catch (RuntimeException $e) {
     error_log('Lumora: database connection error: ' . $e->getMessage());
-    exit('Database connection failed. Please check your config.php settings.');
+    require_once LUMORA_INCLUDE . 'services/DatabaseUnavailableResponse.php';
+    DatabaseUnavailableResponse::send();
 }
 
 // ── 7. Service classes ───────────────────────────────────────────────────────
