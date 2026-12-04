@@ -6,9 +6,8 @@ declare(strict_types=1);
  * Opt-in, off-by-default anonymous install counter. When enabled, sends a
  * minimal ping (install UUID, Lumora version, PHP version — nothing else)
  * to a Lumora-hosted endpoint separate from UpdateService's release-check
- * source, so enabling/disabling one never affects the other. The UUID has
- * no relation to any other stored value, so a ping can't be correlated
- * back to a specific site.
+ * source, so enabling/disabling one never affects the other. The UUID is
+ * random and says nothing about the site it belongs to.
  *
  * maybeSendPing() runs on every admin page load but is a cheap no-op
  * unless the feature is enabled and the roughly-monthly interval has
@@ -50,6 +49,9 @@ class InstallPingService
     /** Config key — randomly generated install identifier. */
     private const CFG_UUID = 'install_uuid';
 
+    /** Config key — hash of the site address the install identifier belongs to. Never sent. */
+    private const CFG_ADDRESS_HASH = 'install_uuid_url_hash';
+
     /** Config key — Unix timestamp of the last ping attempt (sent or failed). */
     private const CFG_LAST_SENT_AT = 'install_ping_last_sent_at';
 
@@ -67,10 +69,8 @@ class InstallPingService
      * Return the persisted install UUID, generating and persisting a new
      * one on first call if none exists yet.
      *
-     * The UUID is generated once, the very first time it's needed (either
-     * at install time in practice, since this is typically first called
-     * when the feature is enabled, or on first ping attempt), and then
-     * reused for the lifetime of the installation.
+     * The UUID is generated the first time it's needed and then reused until
+     * a ping finds that the site address has changed.
      */
     public static function getOrCreateUuid(): string
     {
@@ -129,7 +129,7 @@ class InstallPingService
     public static function sendPing(): void
     {
         $payload = json_encode([
-            'install_uuid' => self::getOrCreateUuid(),
+            'install_uuid' => self::uuidForPing(),
             'version'      => LUMORA_VERSION,
             'php_version'  => PHP_VERSION,
         ]);
@@ -175,6 +175,35 @@ class InstallPingService
     }
 
     // ── Internal ──────────────────────────────────────────────────────────────
+
+    /**
+     * The UUID to send. A restored backup or a copied folder brings the ID
+     * with it, so one that was issued for another site address is replaced.
+     * An ID with no recorded address yet adopts the current one.
+     */
+    private static function uuidForPing(): string
+    {
+        $address = rtrim(trim((string) LumoraConfig::get('base_url', '')), '/');
+        if ($address === '') {
+            return self::getOrCreateUuid();
+        }
+
+        $hash   = hash('sha256', $address);
+        $stored = (string) LumoraConfig::get(self::CFG_ADDRESS_HASH, '');
+        if ($stored === $hash) {
+            return self::getOrCreateUuid();
+        }
+
+        $uuid = $stored === '' ? self::getOrCreateUuid() : self::generateUuidV4();
+        try {
+            LumoraConfig::set(self::CFG_UUID, $uuid);
+            LumoraConfig::set(self::CFG_ADDRESS_HASH, $hash);
+        } catch (\Throwable) {
+            // Non-fatal — the comparison is repeated before the next ping.
+        }
+
+        return $uuid;
+    }
 
     /**
      * Generate a random RFC 4122 version-4 UUID.

@@ -191,14 +191,15 @@ Lumora includes an opt-in, off-by-default mechanism to anonymously count active 
 
 - **Off by default.** Nothing is ever sent unless you explicitly enable **Anonymous Install Ping** in Admin → Configuration → Privacy.
 - **What is sent, and nothing else:**
-  - A randomly generated install UUID, created the first time the feature is enabled. It has no relationship to your domain, gallery contents, admin account, or any other data — there is no way to trace it back to your specific site from the ping alone.
+  - A randomly generated install UUID, created the first time the feature is enabled. It is not derived from your domain, gallery contents, admin account, or any other data — there is no way to trace it back to your specific site from the ping alone.
   - Your installed Lumora version.
   - Your PHP version.
 - **What is never sent:** your domain or site name, admin email, gallery contents, visitor data, IP addresses, or anything else.
 - **Cadence.** The ping fires once immediately when you enable the feature, then at most roughly once a month afterward. It never fires on every page load.
+- **One ID per site address.** A restored backup or a copied folder carries the ID with it, so before each ping Lumora checks it against a hash of your configured site address, and makes a new ID if the address has changed. Moving to a new domain therefore counts as a new install. The hash stays in your database and is never sent.
 - **Independence from the update checker.** This uses a completely separate request from the version-update check — enabling or disabling one never affects the other.
 - **Failure handling.** If the request fails for any reason (network issue, unreachable endpoint, etc.), it fails silently. It never shows an error and never blocks any admin action.
-- **Disabling it** at any time in Admin → Configuration simply stops all future pings; the previously generated UUID is left in place (but unused) so re-enabling later doesn't change your install's identifier.
+- **Disabling it** at any time in Admin → Configuration simply stops all future pings; the previously generated UUID is left in place (but unused) so re-enabling later at the same site address doesn't change your install's identifier.
 
 ---
 

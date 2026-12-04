@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Anonymous install ping: one install ID per site.** A restored backup or copied folder reported under the original gallery's ID. The ID is now replaced when the configured site address changes; the hash used to detect this stays in your database and is never sent.
 - **A failed database connection is now reported as an error.** The gallery answered with status 200 and a message blaming `config.php`, so monitoring, search engines, and caches could treat it as a normal page or image. It now sends status 503 with `Retry-After`, forbids caching, and shows "try again shortly" (as JSON for background requests). A full connection limit is retried once after a short wait. The cause is still written to the PHP error log.
 
 ---
