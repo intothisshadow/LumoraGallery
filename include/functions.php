@@ -137,6 +137,13 @@ function lumora_redirect(string $url, int $code = 302): never
  * "/\evil.com" also begin with '/' but browsers resolve them as a
  * protocol-relative URL to an external host, which a naive
  * `str_starts_with($redirect, '/')` check does not catch.
+ *
+ * @psalm-taint-specialize
+ * @psalm-taint-escape redirect
+ * @psalm-taint-escape header
+ * @psalm-taint-escape url_scheme
+ * @psalm-taint-escape url_component
+ * @psalm-taint-escape url_path
  */
 function lumora_safe_redirect_target(string $redirect, string $default): string
 {
@@ -454,6 +461,9 @@ function lumora_generate_folder(int $id): string
  * ".." sequence that the traversal filter wouldn't otherwise catch.
  *
  * @return string Clean relative path, or '' if nothing safe remains.
+ *
+ * @psalm-taint-specialize
+ * @psalm-taint-escape file
  */
 function lumora_sanitize_folder(string $raw): string
 {

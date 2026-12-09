@@ -201,6 +201,8 @@ class SchemaService
             return "Class {$class_name} not found in migration file.";
         }
 
+        // The class name matched the strict Migration####_Name pattern above.
+        /** @psalm-suppress TaintedInput */
         $migration = new $class_name();
 
         if (!($migration instanceof AbstractMigration)) {
@@ -255,6 +257,8 @@ class SchemaService
             return false;
         }
 
+        // The class name matched the strict Migration####_Name pattern above.
+        /** @psalm-suppress TaintedInput */
         $migration = new $class_name();
         if (!($migration instanceof AbstractMigration)) {
             return false;

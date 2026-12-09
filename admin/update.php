@@ -79,6 +79,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 lumora_redirect($self_url);
             }
             header('Content-Type: application/zip');
+            // The file must already exist in the backups folder under a name Lumora generated.
+            /** @psalm-suppress TaintedInput */
             header('Content-Disposition: attachment; filename="' . basename($dl_path) . '"');
             header('Content-Length: ' . filesize($dl_path));
             readfile($dl_path);

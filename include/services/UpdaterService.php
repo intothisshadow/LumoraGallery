@@ -2087,6 +2087,8 @@ class UpdaterService
                 // Table names come from SHOW TABLES (DB-controlled), escaped defensively.
                 $safe_table = str_replace('`', '``', $table);
 
+                // Backticks are doubled above, so the name cannot leave its quoted identifier.
+                /** @psalm-suppress TaintedInput */
                 $create = $pdo->query("SHOW CREATE TABLE `{$safe_table}`")->fetch(\PDO::FETCH_ASSOC);
                 $write("DROP TABLE IF EXISTS `{$safe_table}`;");
                 $write($create['Create Table'] . ';');
@@ -2096,6 +2098,8 @@ class UpdaterService
                 // page, which times out on large tables. Nothing else may query until it is drained.
                 $pdo->setAttribute($bufferAttr, false);
                 try {
+                    // Same backtick-escaped table name as above.
+                    /** @psalm-suppress TaintedInput */
                     $result = $pdo->query("SELECT * FROM `{$safe_table}`");
                     $cols   = null;
                     $values = [];

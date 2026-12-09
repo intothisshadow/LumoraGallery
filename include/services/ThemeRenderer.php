@@ -92,6 +92,8 @@ class ThemeRenderer
 
         // Allow theme to override rendering functions via theme.php.
         $theme_php = $theme_path . 'theme.php';
+        // The theme name is the configured theme or an admin-only preview checked against the installed-theme list.
+        /** @psalm-suppress TaintedInput */
         if (file_exists($theme_php)) {
             require_once $theme_php;
         }

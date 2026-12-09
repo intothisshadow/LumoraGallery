@@ -124,6 +124,8 @@ class LumoraDB
     /**
      * Prepare and execute a query.
      * {PREFIX} in $sql is replaced with the configured prefix before execution.
+     *
+     * @psalm-taint-sink sql $sql
      */
     public static function query(string $sql, array $params = []): PDOStatement
     {
@@ -158,6 +160,29 @@ class LumoraDB
     // ── Write helpers ─────────────────────────────────────────────────────────
 
     /**
+     * Backtick-quote a column name, refusing anything that is not a plain identifier.
+     *
+     * @psalm-taint-escape sql
+     */
+    private static function quoteColumn(int|string $column): string
+    {
+        $column = (string) $column;
+        if (preg_match('/^[A-Za-z0-9_]+$/', $column) !== 1) {
+            throw new InvalidArgumentException('Invalid column name.');
+        }
+        return '`' . $column . '`';
+    }
+
+    /**
+     * @param array<int|string> $columns
+     * @psalm-taint-escape sql
+     */
+    private static function quotedColumns(array $columns): string
+    {
+        return implode(', ', array_map(self::quoteColumn(...), $columns));
+    }
+
+    /**
      * Insert a row into a prefixed table.
      * $table should be the un-prefixed name, e.g. 'categories'.
      * Returns the last insert ID.
@@ -165,7 +190,7 @@ class LumoraDB
     public static function insert(string $table, array $data): string
     {
         $t     = '`' . self::table($table) . '`';
-        $cols  = implode(', ', array_map(static fn($k) => "`{$k}`", array_keys($data)));
+        $cols  = self::quotedColumns(array_keys($data));
         $phs   = implode(', ', array_fill(0, count($data), '?'));
         self::query("INSERT INTO {$t} ({$cols}) VALUES ({$phs})", array_values($data));
         return self::pdo()->lastInsertId();
@@ -174,11 +199,13 @@ class LumoraDB
     /**
      * Update rows in a prefixed table.
      * Returns the number of affected rows.
+     *
+     * @psalm-taint-sink sql $where
      */
     public static function update(string $table, array $data, string $where, array $whereParams = []): int
     {
         $t   = '`' . self::table($table) . '`';
-        $set = implode(', ', array_map(static fn($k) => "`{$k}` = ?", array_keys($data)));
+        $set = implode(', ', array_map(static fn(string $c): string => $c . ' = ?', array_map(self::quoteColumn(...), array_keys($data))));
         return self::query(
             "UPDATE {$t} SET {$set} WHERE {$where}",
             [...array_values($data), ...$whereParams]
@@ -188,6 +215,8 @@ class LumoraDB
     /**
      * Delete rows from a prefixed table.
      * Returns the number of affected rows.
+     *
+     * @psalm-taint-sink sql $where
      */
     public static function delete(string $table, string $where, array $params = []): int
     {

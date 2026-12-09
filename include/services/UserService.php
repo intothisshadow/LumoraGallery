@@ -562,4 +562,20 @@ class UserService
         };
         return '<span class="badge ' . $cls . '">' . h($label) . '</span>';
     }
+
+    /**
+     * Domain for the From address of password-reset mail: the configured
+     * base URL's host, else the request host, reduced to hostname characters
+     * so a forged Host header can never inject extra mail headers.
+     *
+     * @psalm-taint-specialize
+     * @psalm-taint-escape header
+     */
+    public static function resetMailDomain(string $baseUrl, string $requestHost): string
+    {
+        $host = parse_url($baseUrl, PHP_URL_HOST);
+        $host = is_string($host) && $host !== '' ? $host : $requestHost;
+        $host = (string) preg_replace('/[^A-Za-z0-9.\-]/', '', explode(':', $host)[0]);
+        return $host !== '' ? $host : 'localhost';
+    }
 }

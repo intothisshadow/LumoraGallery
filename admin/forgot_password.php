@@ -62,8 +62,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $mail_attempted = !empty($user['email']) && function_exists('mail');
             if ($mail_attempted) {
                 $gallery_name = lumora_config('gallery_name', 'Lumora Gallery');
-                $host         = $_SERVER['HTTP_HOST'] ?? 'localhost';
-                $subject      = 'Password Reset — ' . $gallery_name;
+                $host         = UserService::resetMailDomain((string) lumora_config('base_url', ''), (string) ($_SERVER['HTTP_HOST'] ?? ''));
+                $subject      = 'Password Reset — ' . str_replace(["\r", "\n"], ' ', (string) $gallery_name);
                 $body         =
                     "Hello,\n\n"
                     . "A password reset was requested for the Lumora Gallery admin account.\n\n"
@@ -81,6 +81,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $mail_warnings[] = '[' . $no . '] ' . $str;
                     return true;
                 });
+                // The subject has CR/LF stripped above; the recipient is the account's stored address.
+                /** @psalm-suppress TaintedInput */
                 mail($user['email'], $subject, $body, $headers);
                 restore_error_handler();
                 if ($mail_warnings !== []) {

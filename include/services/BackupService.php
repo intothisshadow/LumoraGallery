@@ -353,12 +353,7 @@ class BackupService
         for ($i = 0; $i < $numEntries; $i++) {
             $name = $zip->getNameIndex($i);
             if ($name === false) continue;
-            if (
-                str_contains($name, '..')
-                || str_starts_with($name, '/')
-                || str_contains($name, '\\')
-                || str_contains($name, "\0")
-            ) {
+            if (lumora_is_unsafe_zip_entry_name($name)) {
                 $zip->close();
                 UpdaterService::removeDirectory($stagingDir);
                 return [

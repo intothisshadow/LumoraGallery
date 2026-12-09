@@ -190,6 +190,8 @@ class InstallPingService
 
         $hash   = hash('sha256', $address);
         $stored = (string) LumoraConfig::get(self::CFG_ADDRESS_HASH, '');
+        // Both sides are hashes of the configured base URL, not a secret.
+        /** @psalm-suppress TaintedInput */
         if ($stored === $hash) {
             return self::getOrCreateUuid();
         }
