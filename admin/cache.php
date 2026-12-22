@@ -31,6 +31,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $act = isset($_POST['action']) ? (string) $_POST['action'] : '';
 
+    if ($act === 'save_cache_purge') {
+        $on = LumoraConfig::sanitizeValue('litespeed_cache_purge', $_POST['litespeed_cache_purge'] ?? '0');
+        LumoraConfig::set('litespeed_cache_purge', $on);
+        lum_flash($on === '1' ? 'LiteSpeed Cache Purge enabled.' : 'LiteSpeed Cache Purge disabled.');
+        lumora_redirect($self);
+    }
+
     if ($act === 'write_cache_headers') {
         $result = CacheHeaderService::writeRules();
         lum_flash(
@@ -104,7 +111,10 @@ $page_cache_remove_disabled = $page_cache['managed_present'] ? '' : ' disabled';
 $litespeed_badge = $server_env['is_litespeed']
     ? '<span class="badge bg-success ms-2">LiteSpeed detected</span>'
     : '<span class="badge bg-secondary ms-2">Not LiteSpeed</span>';
-$purge_url_h = h(lumora_base_url() . 'admin/config.php');
+$chk_purge = lumora_config('litespeed_cache_purge', '0') === '1' ? ' checked' : '';
+$purge_note_h = $server_env['is_litespeed']
+    ? '<span class="text-success">✓ LiteSpeed/OpenLiteSpeed detected on this server — this toggle is active.</span>'
+    : '<span class="text-muted">Detected web server: ' . $v_server_name . ' — this toggle has no effect until Lumora is served by LiteSpeed or OpenLiteSpeed.</span>';
 
 // ── Page content ──────────────────────────────────────────────────────────────
 $content = <<<HTML
@@ -162,7 +172,7 @@ $content = <<<HTML
     image view counts and Visitor Stats still count visits served from cache. The view numbers
     and the Who Is Online strip shown on a cached page can be up to the TTL below out of date.
     To refresh cached pages immediately after you change content, turn on LiteSpeed Cache Purge
-    under <a href="{$purge_url_h}">Configuration → Performance</a>.
+    below.
   </div>
   <form method="post" action="{$self_h}" class="d-flex gap-2 align-items-end flex-wrap mb-0">
     <input type="hidden" name="csrf_token" value="{$csrf}">
@@ -178,6 +188,30 @@ $content = <<<HTML
             class="btn btn-sm btn-outline-secondary"{$page_cache_remove_disabled}>
       ✕ Disable
     </button>
+  </form>
+</div>
+
+<!-- ── LiteSpeed Cache Purge ───────────────────────────── -->
+<div class="lum-adm-card mb-4">
+  <h5 class="mb-1">🧹 LiteSpeed Cache Purge</h5>
+  <form method="post" action="{$self_h}" class="mb-0">
+    <input type="hidden" name="action"     value="save_cache_purge">
+    <input type="hidden" name="csrf_token" value="{$csrf}">
+    <input type="hidden" name="litespeed_cache_purge" value="0">
+    <div class="form-check form-switch mb-2">
+      <input class="form-check-input" type="checkbox" id="litespeed_cache_purge"
+             name="litespeed_cache_purge" value="1"{$chk_purge}>
+      <label class="form-check-label fw-semibold" for="litespeed_cache_purge">Purge the cache after changes</label>
+    </div>
+    <div class="form-text">
+      <strong>Off by default.</strong> When enabled, Lumora sends an LSCache purge-all header
+      after content-changing admin actions (image uploads/edits/deletes, album and category
+      changes, theme changes, and configuration saves) so LiteSpeed Cache never serves a stale
+      page after you make a change. It has no effect on Apache, nginx, Caddy, or any server
+      without LiteSpeed Cache active — safe to leave on regardless of your hosting.
+    </div>
+    <div class="form-text mt-1 mb-3">{$purge_note_h}</div>
+    <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
   </form>
 </div>
 HTML;

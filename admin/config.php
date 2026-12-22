@@ -63,12 +63,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'latest_albums_count', 'latest_images_count',
             'who_is_online_duration',
             'install_ping_enabled',
-            'litespeed_cache_purge',
         ];
 
         // Boolean checkbox keys: always save even when not present in POST
         // (unchecked checkbox sends nothing; treated as '0' by sanitizeValue()).
-        $bool_keys = ['count_album_views', 'gallery_offline', 'install_ping_enabled', 'litespeed_cache_purge'];
+        $bool_keys = ['count_album_views', 'gallery_offline', 'install_ping_enabled'];
 
         // Detect the install-ping opt-in transition before overwriting it, so
         // an immediate first ping can fire the moment it's switched on rather
@@ -166,11 +165,7 @@ $cfg = [
     'latest_images_count' => lumora_config('latest_images_count', '8'),
     'who_is_online_duration' => lumora_config('who_is_online_duration', '5'),
     'install_ping_enabled'   => lumora_config('install_ping_enabled',   '0'),
-    'litespeed_cache_purge'  => lumora_config('litespeed_cache_purge',  '0'),
 ];
-
-// Web server detection — informs the LiteSpeed Cache toggle below.
-$server_env = ServerEnvironmentService::detect();
 
 // Detect active image processor.
 $processor_status = extension_loaded('imagick')
@@ -204,22 +199,11 @@ $sel_log_all    = $cfg['log_mode'] === 'all'    ? ' selected' : '';
 $chk_album_views = $cfg['count_album_views'] === '1' ? ' checked' : '';
 $chk_offline      = $cfg['gallery_offline']   === '1' ? ' checked' : '';
 $chk_install_ping = $cfg['install_ping_enabled'] === '1' ? ' checked' : '';
-$chk_litespeed_purge = $cfg['litespeed_cache_purge'] === '1' ? ' checked' : '';
 $v_latest_albums  = h($cfg['latest_albums_count']);
 $v_latest_images  = h($cfg['latest_images_count']);
 $v_who_online_dur = h($cfg['who_is_online_duration']);
 
 $processor_h = h($processor_status);
-
-// LiteSpeed Cache purge note — the toggle itself always saves (so
-// it's ready the moment an admin migrates to a LiteSpeed host) but shows a
-// plain-language status line about whether it's actually doing anything on
-// the current server. See admin/installation.php for the fuller
-// detection/capability breakdown.
-$litespeed_note_h = $server_env['is_litespeed']
-    ? '<span class="text-success">✓ LiteSpeed/OpenLiteSpeed detected on this server — this toggle is active.</span>'
-    : '<span class="text-muted">Detected web server: ' . h($server_env['name']) . ' — this toggle has no effect until Lumora is served by LiteSpeed or OpenLiteSpeed.</span>';
-$cache_url_h = h(lumora_base_url() . 'admin/cache.php');
 
 // Install-ping UUID for display only — never regenerated just to render the
 // settings page; only getOrCreateUuid() (called from InstallPingService::sendPing())
@@ -245,7 +229,6 @@ $ic_export = '<svg class="lum-adm-section-icon" viewBox="0 0 24 24" fill="none" 
 
 $ic_privacy = '<svg class="lum-adm-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"></path><path d="M9.5 12l1.8 1.8L15 10"></path></svg>';
 
-$ic_performance = '<svg class="lum-adm-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 11 14 10 22 21 10 13 10 13 2"></polygon></svg>';
 
 $content = <<<HTML
 <form method="post" action="{$base_h}">
@@ -459,32 +442,6 @@ $content = <<<HTML
         shows an error or blocks anything you're doing.
       </div>
       {$install_uuid_html}
-    </div>
-  </div>
-
-  <!-- ── Performance ─────────────────────────────────────────── -->
-  <div class="lum-adm-card mb-4">
-    <h5 class="lum-adm-section-title mb-3">{$ic_performance}Performance</h5>
-
-    <div class="mb-0">
-      <div class="form-check form-switch">
-        <input type="hidden" name="litespeed_cache_purge" value="0">
-        <input class="form-check-input" type="checkbox" id="litespeed_cache_purge"
-               name="litespeed_cache_purge" value="1"{$chk_litespeed_purge}>
-        <label class="form-check-label fw-semibold" for="litespeed_cache_purge">LiteSpeed Cache Purge</label>
-      </div>
-      <div class="form-text">
-        <strong>Off by default.</strong> When enabled, Lumora sends an LSCache purge-all header
-        after content-changing admin actions (image uploads/edits/deletes, album and category
-        changes, theme changes, and configuration saves) so LiteSpeed Cache never serves a stale
-        page after you make a change. It has no effect on Apache, nginx, Caddy, or any server
-        without LiteSpeed Cache active — safe to leave on regardless of your hosting.
-      </div>
-      <div class="form-text mt-1">{$litespeed_note_h}</div>
-      <div class="form-text mt-1">
-        See the <a href="{$cache_url_h}">Cache page</a> for static-asset cache headers and
-        LiteSpeed page caching.
-      </div>
     </div>
   </div>
 

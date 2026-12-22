@@ -4,6 +4,27 @@ Long-term archive of completed work, migrated from TODO.md on release.
 
 ---
 
+## v1.25.0 — Released 2026-12-22
+
+### Added
+
+- **LG-091 — Rebuild Album Counts tool** in Admin → Tools, to repair the stored album counts if they drift.
+
+### Changed
+
+- **LG-091 — Fewer and cheaper database queries on the home, category and album pages.** `Migration0012_AddStoredAlbumCounts` (database version 18) stores `albums.image_count` and `albums.latest_added_at`, adds an `(album_id, approved, pos)` index and an `images (approved, added_at)` index, and runs `ANALYZE TABLE`. Category totals are summed from the stored album counts, tile covers load in one query, and a category and an album's image count are looked up once per request. On a gallery of 373,663 images the home page went from 1.1 s to 0.07 s, a category page from 1.0 s to under 0.1 s, and a large album page from 0.4 s to 0.006 s.
+- **LG-092 — Public pages no longer write to the database on every view.** A page script posts album/image views, the Visitor Stats hit and the Who Is Online refresh to `ajax_hit.php` (`ViewTrackingService`); guest GETs set no session cookie and write nothing. Bots, visitors without JavaScript and signed-in staff are not counted, an album counts once per browser tab session, and the album page shows its own view immediately. With LiteSpeed page caching on, home, category, album, latest and most-viewed pages are marked cacheable for guests and the random page uncacheable. Visitor Stats 1.2.0 accepts the posted referrer.
+- **Admin → Settings → Cache page.** Static Asset Cache Headers and LiteSpeed Page Caching moved from Admin → Installation, and the LiteSpeed Cache Purge switch moved from Configuration → Performance.
+- **Full backups are named `lumora-gallery-backup-v{version}-{date}-{time}.zip`.**
+- **Themes can ship their own fonts:** `docs/THEME_DEVELOPMENT.md` documents bundling woff2 files with their OFL license texts. `lumora-classic` makes no font request.
+
+### Fixed
+
+- **Updating switched off LiteSpeed Page Caching and the static asset cache headers.** The updater now restores the managed `.htaccess` blocks after replacing the file (`CacheHeaderService::captureManagedBlocks()` / `restoreManagedBlocks()`). The first update from an older version still removes them.
+- Coppermine Importer 1.4.1 refreshes the stored album counts after an import.
+
+---
+
 ## v1.24.0 — Released 2026-12-04
 
 ### Added

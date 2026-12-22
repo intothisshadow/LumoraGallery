@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased]
+## [1.25.0] — 2026-12-22
 
 ### Fixed
 
@@ -14,12 +14,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **The LiteSpeed Cache Purge switch moved to Admin → Settings → Cache** from Configuration → Performance, so all cache settings are on one page. The setting itself is unchanged.
 - **New Admin → Settings → Cache page.** Static Asset Cache Headers and LiteSpeed Page Caching (Advanced) moved there from Admin → Installation, and work as before. The page-caching notes now explain how views are counted on cached pages.
 - **Public pages no longer write to the database on every view.** The home, category and album pages used to update the album hit counter, the Who Is Online table and the Visitor Stats log on each request. A small script on the page now reports the view to `ajax_hit.php` instead, so these pages are cacheable and a cached copy still counts. Crawlers, visitors without JavaScript and signed-in staff are no longer counted; an album counts once per browser tab session, and a visitor's Who Is Online entry is refreshed at most once per half of the online window instead of on every request. Anonymous visitors no longer receive a session cookie when they open an album. With LiteSpeed page caching turned on, the home, category, album, latest and most-viewed pages are marked cacheable for visitors who are not signed in, and the random page is marked uncacheable. Visitor Stats still records the original referrer host. The album page adds your own view to the displayed count as soon as it is reported.
-
 - **The home, category and album pages load much faster on large galleries.** Each album now stores its image count and newest-image date, so these pages no longer count every image on each visit. On a gallery of about 370,000 images the home page dropped from about 1.1 s to 0.07 s, a category page from about 1.0 s to under 0.1 s, and a large album page from about 0.4 s to 0.01 s. Cover images for all tiles on a page are loaded in one query, and a category is only looked up once per request. The database update (version 18) adds the stored counts and two image indexes, and fills the counts from your existing images.
 - **New Rebuild Album Counts tool in Admin → Tools** to repair the stored counts if they ever drift, for example after editing the database by hand.
-
+- **Database helpers and the password-reset mail are hardened.** `LumoraDB::insert()` and `update()` now reject column names that are not plain identifiers, and the password-reset mail takes its sender domain from a single validated helper.
 - **Full backups are now named `lumora-gallery-backup-v{version}-{date}-{time}.zip`** instead of `lumora-backup-…`, so a downloaded backup says which application it came from. Existing backups keep their names and still work.
 
 ---

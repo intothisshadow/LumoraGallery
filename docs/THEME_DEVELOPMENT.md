@@ -275,6 +275,18 @@ adjust the selector list to match your own chrome elements.
 
 ---
 
+## Bundling fonts
+
+A theme that uses web fonts ships the font files itself, so a visitor's browser never contacts Google Fonts or any other font host. `lumora-classic` uses only a system font stack and makes no font request.
+
+- Put woff2 files in `assets/fonts/` inside the theme, one file per family, style and subset (for example `arima-normal-latin.woff2` and `arima-normal-latin-ext.woff2`). Prefer variable fonts where the family has one.
+- Put the family's SIL Open Font License text beside the files (`OFL-Arima.txt`). Bundling is only allowed with the license text included.
+- Declare the fonts in a `fonts.css` at the theme root with `@font-face` rules, a `font-display` value and a `unicode-range` per subset, using URLs relative to that file (`url("assets/fonts/arima-normal-latin.woff2")`) so they work from any install path.
+- In `template.html`, link `{THEME_URL}fonts.css` and preload the body font: `<link rel="preload" href="{THEME_URL}assets/fonts/arima-normal-latin.woff2" as="font" type="font/woff2" crossorigin>`.
+- Do not add a `<link>` or `@import` pointing to `fonts.googleapis.com` or `fonts.gstatic.com`.
+
+---
+
 ## Testing a theme
 
 1. Toggle through Auto → Dark → Light → Auto using `{COLOR_MODE_TOGGLE}` and
