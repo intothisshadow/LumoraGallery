@@ -1264,10 +1264,24 @@ class UpdaterService
             self::logUpdate('info', "Replace: {$backup['backed_up']} file(s) backed up, " . count($backup['added']) . ' new');
         }
 
+        // The release ships its own root .htaccess; keep the cache blocks the admin installed in the old one.
+        // After a partial failure the live file may already be replaced, so fall back to the backed-up copy.
+        $cacheBlocks = CacheHeaderService::captureManagedBlocks();
+        if ($cacheBlocks === []) {
+            $cacheBlocks = CacheHeaderService::captureManagedBlocks(self::backupDir() . 'files' . DIRECTORY_SEPARATOR . '.htaccess');
+        }
+
         try {
             self::copyDirectory($srcRoot, LUMORA_ROOT, $preserve, $stats);
         } catch (\Throwable $e) {
             $stats['errors'][] = 'Copy operation failed: ' . $e->getMessage();
+        }
+
+        if ($cacheBlocks !== []) {
+            $restored = CacheHeaderService::restoreManagedBlocks($cacheBlocks);
+            if (!$restored['success']) {
+                self::logUpdate('warning', 'Could not restore the cache rules in .htaccess: ' . $restored['error']);
+            }
         }
 
         if ($preserveThemes) {

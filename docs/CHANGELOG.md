@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Updating no longer switches off LiteSpeed Page Caching and the static asset cache headers.** The release ships its own root `.htaccess`, which replaced yours together with the cache rules added from Admin → Installation. The update now puts those rules back after replacing the file. The first update from an older version still removes them, because the older updater runs that update; turn them on again once on the Installation page.
+
 ### Changed
 
 - **Public pages no longer write to the database on every view.** The home, category and album pages used to update the album hit counter, the Who Is Online table and the Visitor Stats log on each request. A small script on the page now reports the view to `ajax_hit.php` instead, so these pages are cacheable and a cached copy still counts. Crawlers, visitors without JavaScript and signed-in staff are no longer counted; an album counts once per browser tab session, and a visitor's Who Is Online entry is refreshed at most once per half of the online window instead of on every request. Anonymous visitors no longer receive a session cookie when they open an album. With LiteSpeed page caching turned on, the home, category, album, latest and most-viewed pages are marked cacheable for visitors who are not signed in, and the random page is marked uncacheable. Visitor Stats still records the original referrer host. The album page adds your own view to the displayed count as soon as it is reported.

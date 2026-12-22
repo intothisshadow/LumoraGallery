@@ -212,6 +212,55 @@ class CacheHeaderService
         return self::removeBlock($path ?? self::htaccessPath(), self::PAGE_MARKER_START, self::PAGE_MARKER_END);
     }
 
+    // ── Carrying the managed blocks across an update ─────────────────────────
+
+    /**
+     * Read the managed static-asset and page-cache blocks from an .htaccess
+     * file so they can be put back after an update replaces that file.
+     *
+     * @param string|null $path Override the source file — used by tests.
+     * @return list<string> The complete blocks found, markers included.
+     */
+    public static function captureManagedBlocks(?string $path = null): array
+    {
+        $path = $path ?? self::htaccessPath();
+        if (!is_file($path)) {
+            return [];
+        }
+
+        $content = (string) file_get_contents($path);
+        $blocks  = [];
+        foreach ([[self::MARKER_START, self::MARKER_END], [self::PAGE_MARKER_START, self::PAGE_MARKER_END]] as [$start, $end]) {
+            if (preg_match('/' . preg_quote($start, '/') . '.*?' . preg_quote($end, '/') . '/s', $content, $m) === 1) {
+                $blocks[] = $m[0];
+            }
+        }
+        return $blocks;
+    }
+
+    /**
+     * Put blocks captured by captureManagedBlocks() back into an .htaccess
+     * file. A block already present is replaced, so this is safe to repeat.
+     *
+     * @param list<string> $blocks
+     * @param string|null  $path   Override the target file — used by tests.
+     * @return array{success: bool, error: string}
+     */
+    public static function restoreManagedBlocks(array $blocks, ?string $path = null): array
+    {
+        $path = $path ?? self::htaccessPath();
+
+        foreach ($blocks as $block) {
+            $start = str_contains($block, self::PAGE_MARKER_START) ? self::PAGE_MARKER_START : self::MARKER_START;
+            $end   = $start === self::PAGE_MARKER_START ? self::PAGE_MARKER_END : self::MARKER_END;
+            $result = self::writeBlock($path, $start, $end, $block);
+            if (!$result['success']) {
+                return $result;
+            }
+        }
+        return ['success' => true, 'error' => ''];
+    }
+
     // ── Shared managed-block helpers ─────────────────────────────────────────
 
     /** @return array{path: string, exists: bool, managed_present: bool} */
