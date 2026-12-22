@@ -267,6 +267,7 @@ function lum_admin_page(string $title, string $content, string $active = ''): ne
         ['label' => 'Settings', 'items' => [
             'config'     => ['icon' => '⚙️', 'label' => 'Configuration', 'url' => 'config.php',     'permission' => 'site_configuration'],
             'appearance' => ['icon' => '🎨', 'label' => 'Appearance',    'url' => 'appearance.php', 'permission' => 'site_configuration'],
+            'cache'      => ['icon' => '🚀', 'label' => 'Cache',         'url' => 'cache.php',      'permission' => 'site_configuration'],
         ]],
         ['label' => 'Maintenance', 'items' => [
             'migrate'      => ['icon' => '📥', 'label' => 'Import',                   'url' => 'migrate.php',      'permission' => 'site_configuration'],

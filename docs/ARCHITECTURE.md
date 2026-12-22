@@ -40,11 +40,12 @@ Lumora/
 │   ├── ajax_reorder_albums.php AJAX endpoint for drag-and-drop album reorder within a category
 │   ├── ajax_list_folders.php   AJAX endpoint listing unclaimed server folders under albums/ (New Album Folder Path suggestions)
 │   ├── appearance.php          Theme card grid — activate, preview, install/update/delete from ZIP; colour mode, category layout, "Powered by" credit
+│   ├── cache.php               Cache — static asset cache headers and LiteSpeed page caching, written to the root .htaccess
 │   ├── categories.php          Category management
 │   ├── config.php              Gallery settings, export/import
 │   ├── dashboard.php           Stats overview
 │   ├── images.php              Image management (edit, delete, move, bulk actions)
-│   ├── installation.php        Installation Settings — update base URL after domain/server migration; nine-item health check; configuration change log; web server/capability detection; static asset cache header installer
+│   ├── installation.php        Installation Settings — update base URL after domain/server migration; nine-item health check; configuration change log; web server/capability detection
 │   ├── migrate.php             Migration hub — discovers and launches importer plugins
 │   ├── plugins.php             Feature plugin manager — enable/disable/delete plugins discovered under plugins/
 │   ├── tools.php               Admin tools (File Integrity Check, Reload Dimensions, Regenerate Thumbnails, Regenerate Missing Thumbnails)

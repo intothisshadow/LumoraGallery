@@ -219,7 +219,7 @@ $processor_h = h($processor_status);
 $litespeed_note_h = $server_env['is_litespeed']
     ? '<span class="text-success">✓ LiteSpeed/OpenLiteSpeed detected on this server — this toggle is active.</span>'
     : '<span class="text-muted">Detected web server: ' . h($server_env['name']) . ' — this toggle has no effect until Lumora is served by LiteSpeed or OpenLiteSpeed.</span>';
-$installation_url_h = h(lumora_base_url() . 'admin/installation.php');
+$cache_url_h = h(lumora_base_url() . 'admin/cache.php');
 
 // Install-ping UUID for display only — never regenerated just to render the
 // settings page; only getOrCreateUuid() (called from InstallPingService::sendPing())
@@ -482,8 +482,8 @@ $content = <<<HTML
       </div>
       <div class="form-text mt-1">{$litespeed_note_h}</div>
       <div class="form-text mt-1">
-        See the <a href="{$installation_url_h}">Installation page</a> for full web server
-        detection details and recommended static-asset cache headers.
+        See the <a href="{$cache_url_h}">Cache page</a> for static-asset cache headers and
+        LiteSpeed page caching.
       </div>
     </div>
   </div>
