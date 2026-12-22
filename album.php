@@ -75,7 +75,9 @@ $desc_html = !empty($album['description'])
 
 $meta = '<small class="text-muted">'
     . number_format($total) . ' image' . ($total !== 1 ? 's' : '')
-    . ' &mdash; ' . number_format((int) $album['hits']) . ' album views'
+    . ' &mdash; <span class="lum-album-views"'
+    . (lumora_config('count_album_views', '1') === '1' ? ' data-count="' . (int) $album['hits'] . '"' : '')
+    . '>' . number_format((int) $album['hits']) . '</span> album views'
     . '</small>';
 
 // Plugin-supplied info block (e.g. lumora-press-shortcodes) — logged-in

@@ -871,6 +871,10 @@ HTML;
     } else {
       hit = '0';
     }
+    var views = document.querySelector('.lum-album-views[data-count]');
+    if (hit === '1' && views) {
+      views.textContent = (parseInt(views.dataset.count, 10) + 1).toLocaleString('en-US');
+    }
     var last = parseInt(localStorage.getItem('lum_online_at') || '0', 10);
     if (Date.now() - last < c.every * 1000) online = '0'; else localStorage.setItem('lum_online_at', String(Date.now()));
   } catch (e) {}
