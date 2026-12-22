@@ -43,9 +43,8 @@ class GalleryService
             'SELECT c.*,
                 (SELECT COUNT(*) FROM `{PREFIX}albums`     a  WHERE a.category_id = c.id) AS album_count,
                 (SELECT COUNT(*) FROM `{PREFIX}categories` sc WHERE sc.parent_id  = c.id) AS subcategory_count,
-                (SELECT COUNT(*) FROM `{PREFIX}images`     i
-                 JOIN `{PREFIX}albums` ia ON ia.id = i.album_id
-                 WHERE ia.category_id = c.id AND i.approved = 1)                          AS image_count
+                (SELECT COALESCE(SUM(ia.image_count), 0) FROM `{PREFIX}albums` ia
+                 WHERE ia.category_id = c.id)                                             AS image_count
              FROM `{PREFIX}categories` c
              WHERE c.parent_id = ?
              ORDER BY c.pos ASC, c.name ASC',
@@ -53,13 +52,25 @@ class GalleryService
         );
     }
 
-    /** Get a single category row, or null. */
+    /** @var array<int, array<string, mixed>|null> Category rows already loaded in this request. */
+    private static array $categoryCache = [];
+
+    /** Forget cached category rows; called after every category write. */
+    public static function clearCategoryCache(): void
+    {
+        self::$categoryCache = [];
+    }
+
+    /** Get a single category row, or null. Cached for the rest of the request. */
     public static function getCategory(int $id): ?array
     {
-        return LumoraDB::fetchOne(
-            'SELECT * FROM `{PREFIX}categories` WHERE id = ?',
-            [$id]
-        );
+        if (!array_key_exists($id, self::$categoryCache)) {
+            self::$categoryCache[$id] = LumoraDB::fetchOne(
+                'SELECT * FROM `{PREFIX}categories` WHERE id = ?',
+                [$id]
+            );
+        }
+        return self::$categoryCache[$id];
     }
 
     /**
@@ -208,10 +219,9 @@ class GalleryService
      * Return combined album and image counts for a set of categories, including
      * all descendant subcategories at any depth.
      *
-     * Uses three queries total regardless of tree depth or category count:
+     * Uses two queries total regardless of tree depth or category count:
      *   1. Load the full category tree (id + parent_id only).
-     *   2. Batch album counts by category_id for all descendant IDs.
-     *   3. Batch image counts by category_id for all descendant IDs.
+     *   2. Batch album and stored image counts by category_id for all descendant IDs.
      *
      * @param list<int> $cat_ids  Root category IDs to aggregate.
      * @return array<int, array{album_count: int, image_count: int}>
@@ -254,29 +264,18 @@ class GalleryService
         }
         $ph = implode(',', array_fill(0, count($all_ids), '?'));
 
-        // 4. Album count per leaf category_id.
+        // 4. Album and image counts per leaf category_id, from the stored album counts.
         $album_per_cat = [];
+        $image_per_cat = [];
         $rows = LumoraDB::fetchAll(
-            "SELECT category_id, COUNT(*) AS cnt FROM `{PREFIX}albums`
+            "SELECT category_id, COUNT(*) AS cnt, COALESCE(SUM(image_count), 0) AS imgs
+             FROM `{PREFIX}albums`
              WHERE category_id IN ({$ph}) GROUP BY category_id",
             $all_ids
         );
         foreach ($rows as $row) {
             $album_per_cat[(int) $row['category_id']] = (int) $row['cnt'];
-        }
-
-        // 5. Image count per leaf category_id (via album join).
-        $image_per_cat = [];
-        $rows = LumoraDB::fetchAll(
-            "SELECT a.category_id, COUNT(*) AS cnt
-             FROM `{PREFIX}images` i
-             JOIN `{PREFIX}albums` a ON a.id = i.album_id
-             WHERE a.category_id IN ({$ph}) AND i.approved = 1
-             GROUP BY a.category_id",
-            $all_ids
-        );
-        foreach ($rows as $row) {
-            $image_per_cat[(int) $row['category_id']] = (int) $row['cnt'];
+            $image_per_cat[(int) $row['category_id']] = (int) $row['imgs'];
         }
 
         // 6. Aggregate per-leaf counts back to each input root.
@@ -364,10 +363,8 @@ class GalleryService
 
         $ph = implode(',', array_fill(0, count($cat_ids), '?'));
         return (int) LumoraDB::fetchValue(
-            "SELECT COUNT(*)
-             FROM `{PREFIX}images` i
-             JOIN `{PREFIX}albums` a ON a.id = i.album_id
-             WHERE i.approved = 1 AND a.visibility = 0 AND a.category_id IN ({$ph})",
+            "SELECT COALESCE(SUM(image_count), 0) FROM `{PREFIX}albums`
+             WHERE visibility = 0 AND category_id IN ({$ph})",
             $cat_ids
         );
     }
@@ -459,6 +456,7 @@ class GalleryService
 
         $thumb = self::resolveThumbImageId((int) ($data['thumb_image_id'] ?? 0));
 
+        self::clearCategoryCache();
         $id = (int) LumoraDB::insert('categories', [
             'parent_id'      => (int) ($data['parent_id'] ?? 0),
             'name'           => $name,
@@ -515,6 +513,7 @@ class GalleryService
             $updates['cover_image'] = $data['cover_image'];
         }
 
+        self::clearCategoryCache();
         LumoraDB::update('categories', $updates, 'id = ?', [$id]);
 
         return ['warning' => $thumb['warning']];
@@ -542,6 +541,7 @@ class GalleryService
         }
 
         $parent_id = (int) $cat['parent_id'];
+        self::clearCategoryCache();
         LumoraDB::query(
             'UPDATE `{PREFIX}categories` SET parent_id = ? WHERE parent_id = ?',
             [$parent_id, $id]
@@ -603,6 +603,7 @@ class GalleryService
             }
         }
 
+        self::clearCategoryCache();
         if ((int) $moved['parent_id'] !== $newParentId) {
             LumoraDB::update('categories', ['parent_id' => $newParentId], 'id = ?', [$movedId]);
         }
@@ -676,9 +677,7 @@ class GalleryService
             default  => 'a.pos ASC, a.title ASC',
         };
         return LumoraDB::fetchAll(
-            "SELECT a.*,
-                 (SELECT COUNT(*) FROM `{PREFIX}images` i WHERE i.album_id = a.id AND i.approved = 1) AS image_count,
-                 (SELECT MAX(i2.added_at) FROM `{PREFIX}images` i2 WHERE i2.album_id = a.id AND i2.approved = 1) AS latest_added_at
+            "SELECT a.*
              FROM `{PREFIX}albums` a
              WHERE a.category_id = ? AND a.visibility = 0
              ORDER BY {$order}",
@@ -701,10 +700,7 @@ class GalleryService
      */
     public static function getAlbum(int $id, bool $public_only = false): ?array
     {
-        $sql = 'SELECT a.*,
-                 (SELECT COUNT(*) FROM `{PREFIX}images` i WHERE i.album_id = a.id AND i.approved = 1) AS image_count
-             FROM `{PREFIX}albums` a
-             WHERE a.id = ?';
+        $sql = 'SELECT a.* FROM `{PREFIX}albums` a WHERE a.id = ?';
         if ($public_only) {
             $sql .= ' AND a.visibility = 0';
         }
@@ -715,6 +711,52 @@ class GalleryService
     public static function incrementAlbumHits(int $album_id): void
     {
         LumoraDB::query('UPDATE `{PREFIX}albums` SET hits = hits + 1 WHERE id = ?', [$album_id]);
+    }
+
+    // ── Stored album counts ───────────────────────────────────────────────────
+
+    /**
+     * Recompute the stored image count and newest-image date for the given
+     * albums. Call after any change to an image's album, approval, or
+     * existence.
+     *
+     * @param int|list<int> $album_ids
+     */
+    public static function refreshAlbumCounts(int|array $album_ids): void
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', (array) $album_ids),
+            static fn(int $id): bool => $id > 0
+        )));
+        if ($ids === []) return;
+
+        $ph = implode(',', array_fill(0, count($ids), '?'));
+        LumoraDB::query(
+            "UPDATE `{PREFIX}albums` a
+             SET a.image_count = (SELECT COUNT(*) FROM `{PREFIX}images` i
+                                  WHERE i.album_id = a.id AND i.approved = 1),
+                 a.latest_added_at = (SELECT MAX(i2.added_at) FROM `{PREFIX}images` i2
+                                      WHERE i2.album_id = a.id AND i2.approved = 1)
+             WHERE a.id IN ({$ph})",
+            $ids
+        );
+    }
+
+    /**
+     * Recompute the stored counts for every album from the images table,
+     * repairing any drift (for example after manual database edits).
+     *
+     * @return int Number of albums whose stored values changed.
+     */
+    public static function rebuildAlbumCounts(): int
+    {
+        return LumoraDB::query(
+            'UPDATE `{PREFIX}albums` a
+             LEFT JOIN (SELECT album_id, COUNT(*) AS c, MAX(added_at) AS m
+                        FROM `{PREFIX}images` WHERE approved = 1 GROUP BY album_id) s
+                    ON s.album_id = a.id
+             SET a.image_count = COALESCE(s.c, 0), a.latest_added_at = s.m'
+        )->rowCount();
     }
 
     // ── Admin Album Queries ───────────────────────────────────────────────────
@@ -1019,6 +1061,7 @@ class GalleryService
             ThumbnailService::deleteCoverImage('categories', (string) $category['cover_image']);
         }
 
+        self::clearCategoryCache();
         LumoraDB::update('categories', [
             'thumb_image_id' => $imageId,
             'cover_image'    => null,
@@ -1152,11 +1195,11 @@ class GalleryService
         );
     }
 
-    /** Count approved images in an album. */
+    /** Count approved images in an album, from the stored album count. */
     public static function countAlbumImages(int $album_id): int
     {
         return (int) LumoraDB::fetchValue(
-            'SELECT COUNT(*) FROM `{PREFIX}images` WHERE album_id = ? AND approved = 1',
+            'SELECT image_count FROM `{PREFIX}albums` WHERE id = ?',
             [$album_id]
         );
     }
@@ -1466,13 +1509,10 @@ class GalleryService
     {
         if ($limit <= 0) return [];
         return LumoraDB::fetchAll(
-            'SELECT a.*,
-                 (SELECT COUNT(*) FROM `{PREFIX}images` i WHERE i.album_id = a.id AND i.approved = 1) AS image_count,
-                 (SELECT MAX(i2.added_at) FROM `{PREFIX}images` i2 WHERE i2.album_id = a.id AND i2.approved = 1) AS latest_added_at
+            'SELECT a.*
              FROM `{PREFIX}albums` a
-             WHERE a.visibility = 0
-             HAVING latest_added_at IS NOT NULL
-             ORDER BY latest_added_at DESC
+             WHERE a.visibility = 0 AND a.latest_added_at IS NOT NULL
+             ORDER BY a.latest_added_at DESC
              LIMIT ?',
             [$limit]
         );
@@ -1562,10 +1602,7 @@ class GalleryService
     public static function countLatestImages(): int
     {
         return (int) LumoraDB::fetchValue(
-            'SELECT COUNT(*)
-             FROM `{PREFIX}images` i
-             JOIN `{PREFIX}albums` a ON a.id = i.album_id
-             WHERE i.approved = 1 AND a.visibility = 0'
+            'SELECT COALESCE(SUM(image_count), 0) FROM `{PREFIX}albums` WHERE visibility = 0'
         );
     }
 
@@ -1640,7 +1677,7 @@ class GalleryService
         return [
             'categories' => (int) LumoraDB::fetchValue('SELECT COUNT(*) FROM `{PREFIX}categories`'),
             'albums'     => (int) LumoraDB::fetchValue('SELECT COUNT(*) FROM `{PREFIX}albums`'),
-            'images'     => (int) LumoraDB::fetchValue('SELECT COUNT(*) FROM `{PREFIX}images` WHERE approved = 1'),
+            'images'     => (int) LumoraDB::fetchValue('SELECT COALESCE(SUM(image_count), 0) FROM `{PREFIX}albums`'),
             'total_hits' => (int) LumoraDB::fetchValue('SELECT COALESCE(SUM(hits),0) FROM `{PREFIX}images`'),
         ];
     }

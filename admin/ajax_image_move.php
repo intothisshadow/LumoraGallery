@@ -98,6 +98,8 @@ if (count($ids) > 500) {
 $moved  = 0;
 $errors = [];
 
+$touched_albums = [];
+
 foreach ($ids as $id) {
     $image = LumoraDB::fetchOne(
         'SELECT i.id, i.filename, i.album_id, i.uploaded_by, a.folder
@@ -160,6 +162,7 @@ foreach ($ids as $id) {
 
     // Update the image's album association.
     LumoraDB::update('images', ['album_id' => $target_id], 'id = ?', [$id]);
+    $touched_albums[(int) $image['album_id']] = true;
 
     // Reset the source album cover if it pointed to this image.
     LumoraDB::query(
@@ -169,6 +172,10 @@ foreach ($ids as $id) {
     );
 
     $moved++;
+}
+
+if ($moved > 0) {
+    GalleryService::refreshAlbumCounts([...array_keys($touched_albums), $target_id]);
 }
 
 echo json_encode(['moved' => $moved, 'errors' => $errors]);

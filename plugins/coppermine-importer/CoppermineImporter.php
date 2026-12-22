@@ -394,6 +394,7 @@ final class CoppermineImporter
         $missing_files = 0;
         $errors        = [];
         $new_last      = $last_id;
+        $touched       = [];
 
         foreach ($rows as $row) {
             $cpg_pid  = (int) $row['pid'];
@@ -456,11 +457,14 @@ final class CoppermineImporter
                     $uploaded_by,
                 ]);
                 $imported++;
+                $touched[$lumora_album_id] = true;
             } catch (\Throwable $e) {
                 $skipped++;
                 $errors[] = "Image pid={$cpg_pid} '{$filename}': " . $e->getMessage();
             }
         }
+
+        GalleryService::refreshAlbumCounts(array_keys($touched));
 
         $done = count($rows) < $limit;
 

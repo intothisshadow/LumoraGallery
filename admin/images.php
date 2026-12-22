@@ -143,6 +143,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         LumoraDB::update('images', $updates, 'id = ?', [$post_id]);
+        GalleryService::refreshAlbumCounts((int) LumoraDB::fetchValue(
+            'SELECT album_id FROM `{PREFIX}images` WHERE id = ?',
+            [$post_id]
+        ));
         lum_flash('Image details saved.');
         lumora_redirect($ret_url);
     }
@@ -220,6 +224,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (is_file($orig_path))  unlink($orig_path);
             if (is_file($thumb_path)) unlink($thumb_path);
             LumoraDB::delete('images', 'id = ?', [$post_id]);
+            GalleryService::refreshAlbumCounts((int) $image['album_id']);
             LumoraDB::query('UPDATE `{PREFIX}albums`     SET thumb_image_id = 0 WHERE thumb_image_id = ?', [$post_id]);
             LumoraDB::query('UPDATE `{PREFIX}categories` SET thumb_image_id = 0 WHERE thumb_image_id = ?', [$post_id]);
             lum_flash('Image "' . $image['filename'] . '" deleted.');

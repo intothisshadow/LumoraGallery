@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **The home, category and album pages load much faster on large galleries.** Each album now stores its image count and newest-image date, so these pages no longer count every image on each visit. On a gallery of about 370,000 images the home page dropped from about 1.1 s to 0.07 s, a category page from about 1.0 s to under 0.1 s, and a large album page from about 0.4 s to 0.01 s. Cover images for all tiles on a page are loaded in one query, and a category is only looked up once per request. The database update (version 18) adds the stored counts and two image indexes, and fills the counts from your existing images.
+- **New Rebuild Album Counts tool in Admin → Tools** to repair the stored counts if they ever drift, for example after editing the database by hand.
+
 - **Full backups are now named `lumora-gallery-backup-v{version}-{date}-{time}.zip`** instead of `lumora-backup-…`, so a downloaded backup says which application it came from. Existing backups keep their names and still work.
 
 ---

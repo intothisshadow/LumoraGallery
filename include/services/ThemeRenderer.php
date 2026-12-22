@@ -548,6 +548,8 @@ HTML;
             return '<div class="lum-empty alert alert-secondary">No ' . h($type) . 's found.</div>';
         }
 
+        self::preloadCovers($items, $type === 'album' ? 'album' : 'category');
+
         $base = lumora_base_url();
         $html = '<div class="lum-catgrid row row-cols-2 row-cols-md-3 row-cols-xl-4 g-3">';
 
@@ -618,6 +620,7 @@ HTML;
         }
 
         $html .= '</div>';
+        self::$coverRows = [];
         return $html;
     }
 
@@ -634,6 +637,8 @@ HTML;
 
         $cat_ids     = array_map(fn(array $item): int => (int) $item['id'], $items);
         $tree_counts = GalleryService::getCategorySubtreeCounts($cat_ids);
+
+        self::preloadCovers($items, 'category');
 
         $base = lumora_base_url();
         $html = '<div class="lum-catlist">';
@@ -668,6 +673,7 @@ HTML;
         }
 
         $html .= '</div>';
+        self::$coverRows = [];
         return $html;
     }
 
@@ -683,6 +689,81 @@ HTML;
             return self::renderCatlist($items);
         }
         return self::renderCatgrid($items, 'category');
+    }
+
+    /** @var array<string, array{filename: string, folder: string}|null> Resolved auto covers, keyed "type:id". */
+    private static array $coverRows = [];
+
+    /**
+     * Resolve the picked or auto-selected cover image for every tile in a
+     * single batch (at most two queries), so a page's query count does not
+     * grow with its tile count. Tiles with an uploaded cover are skipped.
+     *
+     * @param list<array<string, mixed>> $items
+     */
+    private static function preloadCovers(array $items, string $type): void
+    {
+        $todo = [];
+        foreach ($items as $item) {
+            $id = (int) $item['id'];
+            if (empty($item['cover_image']) && !array_key_exists($type . ':' . $id, self::$coverRows)) {
+                $todo[$id] = (int) ($item['thumb_image_id'] ?? 0);
+            }
+        }
+        if ($todo === []) return;
+
+        $picked = [];
+        $pick_ids = array_values(array_unique(array_filter($todo)));
+        if ($pick_ids !== []) {
+            $ph = implode(',', array_fill(0, count($pick_ids), '?'));
+            foreach (LumoraDB::fetchAll(
+                "SELECT i.id, i.filename, a.folder FROM `{PREFIX}images` i
+                 JOIN `{PREFIX}albums` a ON a.id = i.album_id
+                 WHERE i.id IN ({$ph}) AND i.approved = 1",
+                $pick_ids
+            ) as $row) {
+                $picked[(int) $row['id']] = ['filename' => $row['filename'], 'folder' => $row['folder']];
+            }
+        }
+
+        $need_auto = [];
+        foreach ($todo as $id => $pid) {
+            if ($pid > 0 && isset($picked[$pid])) {
+                self::$coverRows[$type . ':' . $id] = $picked[$pid];
+            } else {
+                $need_auto[] = $id;
+            }
+        }
+        if ($need_auto === []) return;
+
+        $ph = implode(',', array_fill(0, count($need_auto), '?'));
+        if ($type === 'album') {
+            $sql = "SELECT o.id AS owner_id, i.filename, a.folder
+                    FROM `{PREFIX}albums` o
+                    JOIN `{PREFIX}images` i ON i.id = (
+                        SELECT i2.id FROM `{PREFIX}images` i2
+                        WHERE i2.album_id = o.id AND i2.approved = 1
+                        ORDER BY i2.pos ASC, i2.id ASC LIMIT 1)
+                    JOIN `{PREFIX}albums` a ON a.id = i.album_id
+                    WHERE o.id IN ({$ph})";
+        } else {
+            $sql = "SELECT o.id AS owner_id, i.filename, a.folder
+                    FROM `{PREFIX}categories` o
+                    JOIN `{PREFIX}images` i ON i.id = (
+                        SELECT i2.id FROM `{PREFIX}images` i2
+                        JOIN `{PREFIX}albums` a2 ON a2.id = i2.album_id
+                        WHERE a2.category_id = o.id AND a2.visibility = 0 AND i2.approved = 1
+                        ORDER BY i2.pos ASC, i2.id ASC LIMIT 1)
+                    JOIN `{PREFIX}albums` a ON a.id = i.album_id
+                    WHERE o.id IN ({$ph})";
+        }
+        $auto = [];
+        foreach (LumoraDB::fetchAll($sql, $need_auto) as $row) {
+            $auto[(int) $row['owner_id']] = ['filename' => $row['filename'], 'folder' => $row['folder']];
+        }
+        foreach ($need_auto as $id) {
+            self::$coverRows[$type . ':' . $id] = $auto[$id] ?? null;
+        }
     }
 
     /**
@@ -702,47 +783,17 @@ HTML;
             $thumb_url = lumora_covers_url($kind) . rawurlencode(LUMORA_THUMB_PREFIX . $item['cover_image']);
         }
 
-        if ($type === 'album') {
-            if (!$thumb_url && !empty($item['thumb_image_id'])) {
-                $row = LumoraDB::fetchOne(
-                    'SELECT i.filename, a.folder FROM `{PREFIX}images` i
-                     JOIN `{PREFIX}albums` a ON a.id = i.album_id
-                     WHERE i.id = ? AND i.approved = 1',
-                    [(int) $item['thumb_image_id']]
-                );
-                if ($row) $thumb_url = image_thumb_url($row);
+        if (!$thumb_url && ($type === 'album' || $type === 'category')) {
+            $key      = $type . ':' . (int) $item['id'];
+            $one_off  = !array_key_exists($key, self::$coverRows);
+            if ($one_off) {
+                self::preloadCovers([$item], $type);
             }
-
-            if (!$thumb_url) {
-                $row = LumoraDB::fetchOne(
-                    'SELECT i.filename, a.folder FROM `{PREFIX}images` i
-                     JOIN `{PREFIX}albums` a ON a.id = i.album_id
-                     WHERE i.album_id = ? AND i.approved = 1
-                     ORDER BY i.pos ASC, i.id ASC LIMIT 1',
-                    [(int) $item['id']]
-                );
-                if ($row) $thumb_url = image_thumb_url($row);
+            if (self::$coverRows[$key] !== null) {
+                $thumb_url = image_thumb_url(self::$coverRows[$key]);
             }
-        } elseif ($type === 'category') {
-            if (!$thumb_url && !empty($item['thumb_image_id'])) {
-                $row = LumoraDB::fetchOne(
-                    'SELECT i.filename, a.folder FROM `{PREFIX}images` i
-                     JOIN `{PREFIX}albums` a ON a.id = i.album_id
-                     WHERE i.id = ? AND i.approved = 1',
-                    [(int) $item['thumb_image_id']]
-                );
-                if ($row) $thumb_url = image_thumb_url($row);
-            }
-
-            if (!$thumb_url) {
-                $row = LumoraDB::fetchOne(
-                    'SELECT i.filename, a.folder FROM `{PREFIX}images` i
-                     JOIN `{PREFIX}albums` a ON a.id = i.album_id
-                     WHERE a.category_id = ? AND a.visibility = 0 AND i.approved = 1
-                     ORDER BY i.pos ASC, i.id ASC LIMIT 1',
-                    [(int) $item['id']]
-                );
-                if ($row) $thumb_url = image_thumb_url($row);
+            if ($one_off) {
+                unset(self::$coverRows[$key]);
             }
         }
 

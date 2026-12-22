@@ -302,6 +302,8 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}albums` (
   `visibility`     tinyint UNSIGNED NOT NULL DEFAULT 0 COMMENT '0=public 1=private',
   `pos`            int              NOT NULL DEFAULT 0,
   `hits`           int UNSIGNED     NOT NULL DEFAULT 0,
+  `image_count`    int UNSIGNED     NOT NULL DEFAULT 0 COMMENT 'Approved images in this album (stored count)',
+  `latest_added_at` datetime        NULL DEFAULT NULL COMMENT 'Newest approved image added_at, NULL = none',
   `thumb_image_id` int UNSIGNED     NOT NULL DEFAULT 0,
   `cover_image`    varchar(255)     NULL DEFAULT NULL COMMENT 'Bare filename of an uploaded cover image under covers/albums/, NULL = none',
   `created_at`     datetime         NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -347,7 +349,9 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}images` (
   KEY `filename`       (`filename`(191)),
   KEY `title`          (`title`(191)),
   KEY `hits`           (`hits`),
-  KEY `added_at`       (`added_at`)
+  KEY `added_at`       (`added_at`),
+  KEY `approved_added` (`approved`, `added_at`),
+  KEY `album_approved_pos` (`album_id`, `approved`, `pos`)
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_unicode_ci

@@ -78,6 +78,12 @@ if (count($ids) > 5000) {
 $deleted = 0;
 $errors  = [];
 
+$ph        = implode(',', array_fill(0, count($ids), '?'));
+$album_ids = array_map('intval', array_column(
+    LumoraDB::fetchAll("SELECT DISTINCT album_id FROM `{PREFIX}images` WHERE id IN ({$ph})", $ids),
+    'album_id'
+));
+
 try {
     LumoraDB::beginTransaction();
 
@@ -93,6 +99,7 @@ try {
     }
 
     LumoraDB::commit();
+    GalleryService::refreshAlbumCounts($album_ids);
 } catch (PDOException $e) {
     try {
         LumoraDB::rollBack();

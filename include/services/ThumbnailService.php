@@ -446,7 +446,7 @@ class ThumbnailService
             [$album_id]
         );
 
-        return (int) LumoraDB::insert('images', [
+        $image_id = (int) LumoraDB::insert('images', [
             'album_id'    => $album_id,
             'uploaded_by' => $uploaded_by,
             'filename'    => $filename,
@@ -458,6 +458,9 @@ class ThumbnailService
             'pos'         => $max_pos + 1,
             'added_at'    => date('Y-m-d H:i:s'),
         ]);
+        GalleryService::refreshAlbumCounts($album_id);
+
+        return $image_id;
     }
 
     // ── Category / album cover uploads ────────────────────────────────────────

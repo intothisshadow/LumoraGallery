@@ -98,6 +98,7 @@ foreach ($ids as $id) {
 
     // Remove DB record.
     LumoraDB::delete('images', 'id = ?', [$id]);
+    GalleryService::refreshAlbumCounts((int) $image['album_id']);
 
     // Reset album and category cover references so auto-pick takes over.
     LumoraDB::query(

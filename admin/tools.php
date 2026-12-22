@@ -272,6 +272,20 @@ $content = <<<HTML
   <div id="lum-miss-summary" class="small"></div>
 </div>
 
+<!-- ── 5. Rebuild Album Counts ─────────────────────────────────────────────── -->
+<div class="lum-adm-card mb-3">
+  <h5 class="mb-2">🧮 Rebuild Album Counts</h5>
+  <p class="text-muted small mb-3">
+    Each album stores its image count and newest-image date so public pages stay fast.
+    Run this if the counts shown on the gallery look wrong, for example after editing the
+    database by hand. Applies to every album, ignoring the scope above.
+  </p>
+  <div class="d-flex gap-2 align-items-center flex-wrap">
+    <button id="lum-counts-start" class="btn btn-outline-primary">🧮 Rebuild Counts</button>
+    <span id="lum-counts-result" class="small"></span>
+  </div>
+</div>
+
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   'use strict';
@@ -281,6 +295,33 @@ document.addEventListener('DOMContentLoaded', function () {
   const ALBUM_ID  = {$album_id};
   const CSRF      = {$csrf_js};
   const AJAX_BASE = {$ajax_base_js};
+
+  // ── Rebuild album counts ───────────────────────────────────────────────────
+  (function () {
+    const btn = document.getElementById('lum-counts-start');
+    const out = document.getElementById('lum-counts-result');
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      out.className = 'small text-muted';
+      out.textContent = 'Rebuilding…';
+      fetch(AJAX_BASE + 'ajax_rebuild_counts.php', {
+        method : 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body   : 'csrf_token=' + encodeURIComponent(CSRF)
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d.error) { throw new Error(d.error); }
+          out.className = 'small text-success';
+          out.textContent = 'Done: ' + d.albums + ' albums checked, ' + d.changed + ' corrected.';
+        })
+        .catch(function (e) {
+          out.className = 'small text-danger';
+          out.textContent = 'Failed: ' + e.message;
+        })
+        .finally(function () { btn.disabled = false; });
+    });
+  })();
 
   // ── Shared helpers ─────────────────────────────────────────────────────────
   function esc(val) {

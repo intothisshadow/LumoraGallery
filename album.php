@@ -73,7 +73,7 @@ $breadcrumb = lumora_render_breadcrumb(
 );
 
 // ── Images ────────────────────────────────────────────────────────────────────
-$total  = count_album_images($album_id);
+$total  = (int) $album['image_count'];
 $images = get_album_images($album_id, $page, $per_page, $sort);
 
 $base_url = lumora_base_url();
