@@ -841,6 +841,54 @@ HTML;
         return $html;
     }
 
+    // ── View counting ──────────────────────────────────────────────────────────
+
+    /**
+     * Return the inline <script> that reports this page view to ajax_hit.php,
+     * so the page itself makes no database writes and can be served from a
+     * cache. The album view counts once per tab session and the online-list
+     * entry refreshes at most once per interval, both throttled in the browser.
+     *
+     * @param string $type 'site' | 'category' | 'album'
+     * @param int    $id   Album or category ID; 0 for 'site'.
+     */
+    public static function renderViewBeacon(string $type, int $id = 0): string
+    {
+        $cfg = json_encode([
+            'url'   => lumora_base_url() . 'ajax_hit.php',
+            'type'  => $type,
+            'id'    => $id,
+            'every' => ViewTrackingService::onlineRefreshSeconds(),
+        ], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP);
+
+        return '<script>window.__lumView = ' . $cfg . ";\n" . <<<'BEACON'
+(function () {
+  var c = window.__lumView, hit = '1', online = '1';
+  try {
+    if (c.type === 'album') {
+      var k = 'lum_hit_album_' + c.id;
+      if (sessionStorage.getItem(k)) hit = '0'; else sessionStorage.setItem(k, '1');
+    } else {
+      hit = '0';
+    }
+    var last = parseInt(localStorage.getItem('lum_online_at') || '0', 10);
+    if (Date.now() - last < c.every * 1000) online = '0'; else localStorage.setItem('lum_online_at', String(Date.now()));
+  } catch (e) {}
+  var body = 'type=' + encodeURIComponent(c.type) + '&id=' + c.id + '&hit=' + hit
+    + '&online=' + online + '&ref=' + encodeURIComponent(document.referrer || '');
+  if (navigator.sendBeacon) {
+    navigator.sendBeacon(c.url, new Blob([body], {type: 'application/x-www-form-urlencoded'}));
+  } else {
+    var x = new XMLHttpRequest();
+    x.open('POST', c.url, true);
+    x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    x.send(body);
+  }
+}());
+</script>
+BEACON;
+    }
+
     // ── PhotoSwipe lightbox init ───────────────────────────────────────────────
 
     /**
@@ -1064,10 +1112,17 @@ HTML;
         ? pswp.currSlide.data.imageId
         : 0;
       if (imgId && window.__lumHitUrl) {
-        var xh = new XMLHttpRequest();
-        xh.open('POST', window.__lumHitUrl, true);
-        xh.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-        xh.send('image_id=' + encodeURIComponent(imgId));
+        var seen = false;
+        try {
+          seen = !!sessionStorage.getItem('lum_img_' + imgId);
+          if (!seen) sessionStorage.setItem('lum_img_' + imgId, '1');
+        } catch (e) {}
+        if (!seen) {
+          var xh = new XMLHttpRequest();
+          xh.open('POST', window.__lumHitUrl, true);
+          xh.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+          xh.send('image_id=' + encodeURIComponent(imgId));
+        }
       }
       if (showInfoBox) lumUpdateInfoPanel(pswp);
     });

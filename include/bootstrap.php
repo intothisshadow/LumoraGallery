@@ -106,6 +106,7 @@ require_once LUMORA_INCLUDE . 'services/ServerEnvironmentService.php';
 require_once LUMORA_INCLUDE . 'services/DatabaseRequirementService.php';
 require_once LUMORA_INCLUDE . 'services/CacheHeaderService.php';
 require_once LUMORA_INCLUDE . 'services/HookService.php';
+require_once LUMORA_INCLUDE . 'services/ViewTrackingService.php';
 require_once LUMORA_INCLUDE . 'services/PluginService.php';
 require_once LUMORA_INCLUDE . 'services/PluginUpdateService.php';
 require_once LUMORA_INCLUDE . 'services/ThemeUpdateService.php';

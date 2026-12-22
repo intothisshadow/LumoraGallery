@@ -1687,11 +1687,10 @@ class GalleryService
     /**
      * Record (or refresh) the current visitor's IP in the online-tracking table.
      *
-     * On each call:
-     *   1. Deletes rows whose last_action is older than `who_is_online_duration` minutes.
-     *   2. Upserts the current IP with last_action = NOW().
-     *
-     * Fails silently when the {PREFIX}online table is absent (pre-v5 installs).
+     * Upserts the current IP, moving last_action forward only when it is older
+     * than half the `who_is_online_duration` window, so repeat calls from one
+     * visitor change no row. Expired rows are deleted only when a row was
+     * written. Fails silently when the {PREFIX}online table is absent (pre-v5 installs).
      */
     public static function trackVisitor(): void
     {
@@ -1701,15 +1700,18 @@ class GalleryService
         $duration = max(1, (int) LumoraConfig::get('who_is_online_duration', '5'));
 
         try {
-            LumoraDB::query(
-                'DELETE FROM `{PREFIX}online` WHERE last_action < NOW() - INTERVAL ? MINUTE',
-                [$duration]
-            );
-            LumoraDB::query(
+            $written = LumoraDB::query(
                 'INSERT INTO `{PREFIX}online` (ip, last_action) VALUES (?, NOW())
-                 ON DUPLICATE KEY UPDATE last_action = NOW()',
-                [$ip]
-            );
+                 ON DUPLICATE KEY UPDATE last_action =
+                     IF(last_action < NOW() - INTERVAL ? SECOND, NOW(), last_action)',
+                [$ip, ViewTrackingService::onlineRefreshSeconds()]
+            )->rowCount();
+            if ($written > 0) {
+                LumoraDB::query(
+                    'DELETE FROM `{PREFIX}online` WHERE last_action < NOW() - INTERVAL ? MINUTE',
+                    [$duration]
+                );
+            }
         } catch (\Throwable) {
             // {PREFIX}online absent on pre-v5 installs; fail silently.
         }
@@ -1728,7 +1730,10 @@ class GalleryService
     public static function getOnlineStats(): array
     {
         try {
-            $count = (int) LumoraDB::fetchValue('SELECT COUNT(*) FROM `{PREFIX}online`');
+            $count = (int) LumoraDB::fetchValue(
+                'SELECT COUNT(*) FROM `{PREFIX}online` WHERE last_action >= NOW() - INTERVAL ? MINUTE',
+                [max(1, (int) LumoraConfig::get('who_is_online_duration', '5'))]
+            );
         } catch (\Throwable) {
             return ['online' => 0, 'record_count' => 0, 'record_date' => ''];
         }

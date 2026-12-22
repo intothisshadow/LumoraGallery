@@ -104,7 +104,7 @@ A dedicated cover image uploaded for a category or album (see [Administration](#
 - Pagination (configurable images per page)
 - Full-image lightbox via [PhotoSwipe 5](https://photoswipe.com/); logged-in staff additionally see a copyable image info panel with a direct URL, ready-to-paste embed HTML and Markdown snippets, and the image ID
 - Image resolution displayed under each thumbnail
-- Hit counter for albums and images (session-throttled)
+- Hit counter for albums and images. A view is counted by a small script on the page, so it also counts when the page is served from a cache. Each album and image counts once per browser tab session; crawlers, visitors without JavaScript, and signed-in staff are not counted
 - Special views: Most Viewed, Latest, Random
 - **Light / dark / auto colour mode** — a ☀️/🌙/🖥️ toggle in the theme's navigation bar cycles Auto (follows the OS) → Dark → Light; applied before first paint and remembered across visits
 
@@ -240,7 +240,7 @@ Lumora automatically detects LiteSpeed and OpenLiteSpeed and can take advantage 
 - **Detection** (Admin → Installation → System Information) — reports the detected web server (with a LiteSpeed/OpenLiteSpeed badge when applicable) and, where detectable, HTTP/2, HTTP/3, and Brotli support.
 - **Static asset cache headers** (Admin → Installation) — a one-click action installs long-lived cache headers for images, thumbnails, and theme assets into your site's `.htaccess`, read identically by Apache and LiteSpeed/OpenLiteSpeed. It never touches any other content already in your `.htaccess`, and can be removed with the same one-click control. Has no effect on nginx/Caddy, which don't read `.htaccess` files at all.
 - **LiteSpeed Cache purge** (Admin → Configuration → Performance) — an opt-in, off-by-default toggle that purges LiteSpeed Cache automatically after any content change, so visitors never see a stale page. A complete no-op unless both the toggle is on and the current server is detected as LiteSpeed/OpenLiteSpeed, so it's safe to leave on regardless of your hosting.
-- **Page caching** (Admin → Installation → "LiteSpeed Page Caching (Advanced)") — an opt-in, off-by-default option to turn on LiteSpeed page caching for hosts that don't otherwise expose that control to the site admin. LiteSpeed-only, a no-op elsewhere.
+- **Page caching** (Admin → Installation → "LiteSpeed Page Caching (Advanced)") — an opt-in, off-by-default option to turn on LiteSpeed page caching for hosts that don't otherwise expose that control to the site admin. LiteSpeed-only, a no-op elsewhere. With page caching on, the home, category, album, latest and most-viewed pages are marked cacheable for visitors who are not signed in (the random page never is), and the cache is purged after admin changes when the purge toggle is on.
 
 ---
 

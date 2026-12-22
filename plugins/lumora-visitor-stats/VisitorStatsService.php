@@ -82,10 +82,12 @@ class VisitorStatsService
      *
      * Registered on the 'lumora_pageview' action — see bootstrap.php.
      *
-     * @param string $type    'site' | 'category' | 'album' | 'image'
-     * @param int    $item_id FK to the relevant table's id, or 0 for 'site'.
+     * @param string      $type     'site' | 'category' | 'album' | 'image'
+     * @param int         $item_id  FK to the relevant table's id, or 0 for 'site'.
+     * @param string|null $referrer The visitor's original referrer when the view was
+     *                              reported by the page script; null reads the request's own.
      */
-    public static function logPageview(string $type, int $item_id = 0): void
+    public static function logPageview(string $type, int $item_id = 0, ?string $referrer = null): void
     {
         $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
         if ($ua === '') return;
@@ -99,7 +101,7 @@ class VisitorStatsService
         $ip_hash = $ip !== '' ? hash('sha256', $ip) : null;
 
         $referrer_host = null;
-        $referer       = (string) ($_SERVER['HTTP_REFERER'] ?? '');
+        $referer       = $referrer ?? (string) ($_SERVER['HTTP_REFERER'] ?? '');
         if ($referer !== '') {
             $host = parse_url($referer, PHP_URL_HOST);
             if (is_string($host) && $host !== '' && $host !== ($_SERVER['HTTP_HOST'] ?? '')) {

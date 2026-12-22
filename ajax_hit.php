@@ -1,26 +1,27 @@
 <?php
 declare(strict_types=1);
 /**
- * Lumora Gallery — Image View Counter (AJAX)
+ * Lumora Gallery — View Counter (AJAX)
  *
- * Increments the hit counter for a single image.
- * Called as a fire-and-forget POST by the PhotoSwipe lightbox every time
- * a new image is displayed (lumora_render_lightbox_js in template.php).
- *
- * Throttling: the counter is incremented at most once per image per PHP
- * session. Rapid lightbox navigation or page refreshes will not repeatedly
- * inflate counts for the same image in the same browser session.
+ * Receives the views reported by the script on public pages and by the
+ * PhotoSwipe lightbox, so the pages themselves stay free of database writes.
+ * Crawlers and signed-in staff are ignored. Repeat views are throttled by the
+ * script in the visitor's browser, not by a server session.
  *
  * No CSRF token is required: incrementing a public view counter is not a
- * sensitive or destructive action, and requiring a token would complicate
- * the fire-and-forget JS pattern unnecessarily.
+ * sensitive or destructive action.
  *
  * POST params:
- *   image_id  int   Database ID of the image being viewed.
+ *   image_id  int     An image view (lightbox).
+ *   type      string  A page view: site | category | album.
+ *   id        int     Album or category ID for a page view.
+ *   hit       0|1     Count the album view itself (the script sends 1 once per tab session).
+ *   online    0|1     Refresh the visitor's Who Is Online entry.
+ *   ref       string  document.referrer of the page, for Visitor Stats.
  *
  * JSON response:
- *   { "ok": true }   — counter incremented (or already counted this session)
- *   { "ok": false }  — missing / invalid image_id, or gallery offline
+ *   { "ok": true }   — recorded, or deliberately ignored (bot, staff, gallery offline)
+ *   { "ok": false }  — missing or invalid parameters
  *
  * @package    LumoraGallery
  * @subpackage Routing
@@ -36,37 +37,39 @@ define('LUMORA_ENTRY', true);
 require_once __DIR__ . '/include/bootstrap.php';
 
 header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
 
-// Only POST is accepted.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     echo json_encode(['ok' => false, 'error' => 'Method not allowed']);
     exit;
 }
 
-// Gallery offline mode: silently accept the request so the JS caller does not
-// generate console errors, but do not count the hit.
-if (lumora_config('gallery_offline', '0') === '1') {
+// Answer success without counting so the script never logs console errors.
+if (lumora_config('gallery_offline', '0') === '1' || ViewTrackingService::shouldSkip()) {
     echo json_encode(['ok' => true]);
     exit;
 }
 
 $image_id = lumora_int($_POST['image_id'] ?? 0, 0, 1);
+$type     = (string) ($_POST['type'] ?? '');
 
-if ($image_id === 0) {
-    http_response_code(400);
-    echo json_encode(['ok' => false, 'error' => 'Missing image_id']);
+if ($image_id > 0) {
+    increment_image_hits($image_id);
+    HookService::doAction('lumora_pageview', 'image', $image_id);
+    echo json_encode(['ok' => true]);
     exit;
 }
 
-// Session throttle: count at most once per image per session.
-lumora_ensure_session();
-$session_key = 'img_hit_' . $image_id;
+$ok = $type !== '' && ViewTrackingService::recordPageView(
+    $type,
+    lumora_int($_POST['id'] ?? 0, 0, 0),
+    (string) ($_POST['ref'] ?? ''),
+    ($_POST['hit'] ?? '0') === '1',
+    ($_POST['online'] ?? '0') === '1'
+);
 
-if (empty($_SESSION[$session_key])) {
-    increment_image_hits($image_id);
-    HookService::doAction('lumora_pageview', 'image', $image_id);
-    $_SESSION[$session_key] = true;
+if (!$ok) {
+    http_response_code(400);
 }
-
-echo json_encode(['ok' => true]);
+echo json_encode(['ok' => $ok]);

@@ -44,15 +44,17 @@ $page    = lumora_int($_GET['page'] ?? 1, 1, 1);
 $nav_album_id = null;
 $nav_cat_id   = null;
 
-// ── Track visitor for "Who Is Online" ─────────────────────────────────────────
-lumora_track_visitor();
-
 // ── Route ─────────────────────────────────────────────────────────────────────
 $content    = '';
 $page_title = '';
 
+$beacon_type = 'site';
+$beacon_id   = 0;
+$cacheable   = true;
+
 if ($view !== '') {
-    HookService::doAction('lumora_pageview', 'site', 0);
+    // Random order must differ on every load, so it is never cached.
+    $cacheable = $view !== 'random';
 
     // ── Special gallery-wide views ──────────────────────────────────────────
     $view_titles = [
@@ -143,8 +145,9 @@ if ($view !== '') {
         $content = '<div class="alert alert-warning">Category not found.</div>';
     } else {
         $page_title = h($cat['name']) . ' — ';
-        $nav_cat_id = $cat_id;
-        HookService::doAction('lumora_pageview', 'category', $cat_id);
+        $nav_cat_id  = $cat_id;
+        $beacon_type = 'category';
+        $beacon_id   = $cat_id;
         $breadcrumb = lumora_render_breadcrumb(get_category_breadcrumb($cat_id));
 
         // Sub-categories
@@ -193,7 +196,6 @@ if ($view !== '') {
     }
 } else {
     // ── Home page ─────────────────────────────────────────────────────────
-    HookService::doAction('lumora_pageview', 'site', 0);
     $stats               = get_gallery_stats();
     $root_cats           = get_categories(0);
     $latest_images_count = max(0, (int) lumora_config('latest_images_count', '8'));
@@ -237,6 +239,11 @@ if ($view !== '') {
 
     // 5. Who Is Online
     $content .= lumora_render_who_is_online();
+}
+
+if (http_response_code() === 200) {
+    $content .= ThemeRenderer::renderViewBeacon($beacon_type, $beacon_id);
+    $cacheable ? CacheHeaderService::markPublicPageCacheable() : CacheHeaderService::markPageUncacheable();
 }
 
 $extra_tokens = ['{PAGE_TITLE}' => $page_title];

@@ -260,6 +260,38 @@ class CacheHeaderService
         return ['success' => true, 'error' => ''];
     }
 
+    // ── Per-page cache marking ───────────────────────────────────────────────
+
+    /**
+     * Mark the current response as publicly cacheable for the configured
+     * page-cache TTL. Only for a successful guest GET: signed-in visitors and
+     * error pages are never marked. A no-op unless the LiteSpeed page-cache
+     * block has been installed (its TTL is stored in config).
+     */
+    public static function markPublicPageCacheable(): void
+    {
+        $ttl = (int) LumoraConfig::get('litespeed_page_cache_ttl', '0');
+        if (
+            $ttl < 1
+            || headers_sent()
+            || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET'
+            || http_response_code() !== 200
+            || lumora_is_logged_in()
+        ) {
+            return;
+        }
+
+        header('X-LiteSpeed-Cache-Control: public,max-age=' . $ttl);
+    }
+
+    /** Tell LiteSpeed not to cache the current response, even under the site-wide cache rule. */
+    public static function markPageUncacheable(): void
+    {
+        if (!headers_sent()) {
+            header('X-LiteSpeed-Cache-Control: no-cache');
+        }
+    }
+
     // ── LiteSpeed Cache purge ────────────────────────────────────────────────
 
     /**

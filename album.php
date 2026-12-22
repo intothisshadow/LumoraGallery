@@ -6,8 +6,8 @@ declare(strict_types=1);
  * URL: album.php?album=N[&sort=pos|newest|oldest|most_viewed|filename][&page=N]
  *
  * Displays paginated thumbnail grid for an album.
- * Increments album hit counter when count_album_views is enabled
- * (session-throttled to one hit per album per visit).
+ * The album hit counter and visitor tracking are recorded by the view script
+ * posting to ajax_hit.php, so this page makes no database writes.
  *
  * Private albums (visibility = 1) are only reachable by staff
  * (lumora_is_admin()) — get_album() is called with $public_only = true
@@ -47,20 +47,6 @@ if (!$album) {
     lumora_render_page('<div class="alert alert-warning">Album not found.</div>');
     exit;
 }
-
-// ── Album hit counter (session-throttled, honoring count_album_views config) ─
-if (lumora_config('count_album_views', '1') === '1') {
-    lumora_ensure_session();
-    $hit_key = 'alb_hit_' . $album_id;
-    if (empty($_SESSION[$hit_key])) {
-        increment_album_hits($album_id);
-        $_SESSION[$hit_key] = true;
-    }
-}
-
-// ── Track visitor for "Who Is Online" ─────────────────────────────────
-lumora_track_visitor();
-HookService::doAction('lumora_pageview', 'album', $album_id);
 
 // ── Logging ───────────────────────────────────────────────────────────────────
 lumora_log('visit', 'album ' . $album_id . ' ' . ($_SERVER['REQUEST_URI'] ?? ''));
@@ -106,8 +92,10 @@ $content = $breadcrumb
     . $shortcode_html
     . lumora_render_sort_controls($sort, $sort_base)
     . lumora_render_thumbgrid($images, $pag)
-    . lumora_render_lightbox_js($base_url);
+    . lumora_render_lightbox_js($base_url)
+    . ThemeRenderer::renderViewBeacon('album', $album_id);
 
+CacheHeaderService::markPublicPageCacheable();
 lumora_render_page($content, [
     '{PAGE_TITLE}' => h($album['title']) . ' — ',
     '{NAVIGATION}' => ThemeRenderer::renderNav($album_id),
