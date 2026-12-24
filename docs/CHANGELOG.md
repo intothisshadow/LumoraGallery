@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Updates is now the first item in the admin Maintenance menu**, with Import second.
+
 ### Fixed
 
 - **Stylesheets and scripts now carry a UTF-8 charset.** Opening a theme or plugin CSS or JS file directly in a browser could show characters such as `—` as `â€”`, depending on where the first non-ASCII character sat in the file. A rule in the root `.htaccess` sends the charset. Pages were never affected, because the page's own encoding applies to the files it links.
