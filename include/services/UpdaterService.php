@@ -937,6 +937,7 @@ class UpdaterService
             self::logUpdate('info', "Database backup: {$dbResult['tables']} tables → {$dbSql}");
         } else {
             $errors[] = 'Database backup failed: ' . $dbResult['error'];
+            self::logUpdate('error', 'Database backup failed: ' . $dbResult['error']);
         }
 
         if (!empty($errors)) {
@@ -2090,6 +2091,16 @@ class UpdaterService
             $write('');
             $write('SET FOREIGN_KEY_CHECKS=0;');
             $write('');
+
+            // Hosts cap statement time (MariaDB max_statement_time, MySQL max_execution_time); an
+            // unbuffered full-table scan stays open while rows stream to disk, so lift the cap.
+            foreach (['SET SESSION max_statement_time = 0', 'SET SESSION max_execution_time = 0'] as $sql) {
+                try {
+                    $pdo->exec($sql);
+                } catch (\PDOException) {
+                    // Variable not supported by this server flavour.
+                }
+            }
 
             $chunkSize  = 500;
             // PDO::MYSQL_ATTR_* is deprecated from PHP 8.5; Pdo\Mysql exists from 8.4.

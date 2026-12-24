@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **The update's database backup no longer fails on hosts with a statement time limit.** On servers that cap query time (`max_statement_time` on MariaDB, `max_execution_time` on MySQL), the backup of a large table could stop with "Query execution was interrupted". The backup now lifts the limit for its own connection. A failed backup is also written to the update log, which it was not before.
 - **Stylesheets and scripts now carry a UTF-8 charset.** Opening a theme or plugin CSS or JS file directly in a browser could show characters such as `—` as `â€”`, depending on where the first non-ASCII character sat in the file. A rule in the root `.htaccess` sends the charset. Pages were never affected, because the page's own encoding applies to the files it links.
 
 ## [1.25.0] — 2026-12-22
