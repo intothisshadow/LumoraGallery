@@ -1149,3 +1149,27 @@ html, body { height: 100%; }
      full viewport width on phones rather than leaving cramped gutters. */
   .modal-dialog { margin: .5rem; }
 }
+
+/* -- README viewer (Appearance and Plugins pages) ------------------------- */
+.lum-readme { overflow-wrap: anywhere; font-size: .9rem; }
+.lum-readme > :first-child { margin-top: 0; }
+.lum-readme h3 { font-size: 1.25rem; margin: 1.25rem 0 .6rem; }
+.lum-readme h4 { font-size: 1.1rem; margin: 1.25rem 0 .5rem; }
+.lum-readme h5,
+.lum-readme h6 { font-size: .95rem; margin: 1rem 0 .4rem; }
+.lum-readme pre {
+  background: var(--lum-adm-bg);
+  border: 1px solid var(--lum-adm-border);
+  border-radius: .375rem;
+  padding: .75rem;
+  white-space: pre;
+  overflow-x: auto;
+  overflow-wrap: normal;
+}
+.lum-readme .lum-readme__plain { white-space: pre-wrap; overflow-wrap: anywhere; }
+.lum-readme blockquote {
+  border-left: 3px solid var(--lum-adm-border);
+  color: var(--lum-adm-muted);
+  padding-left: .75rem;
+}
+.lum-readme table { overflow-wrap: normal; }

@@ -88,6 +88,7 @@ $importer = new CoppermineImporter(
 try {
     $importer->connect();
 } catch (\Throwable $e) {
+    lumora_log('error', 'Coppermine import: could not connect to the Coppermine database: ' . $e->getMessage());
     cpg_json_error('Could not connect to Coppermine database: ' . $e->getMessage(), 500);
 }
 
@@ -115,6 +116,10 @@ try {
             $sess['cat_last_id']            = $result['last_id'];
             $sess['imported']['categories'] = ($sess['imported']['categories'] ?? 0) + $result['imported'];
 
+            if ($result['errors'] !== []) {
+                lumora_log('error', sprintf('Coppermine import (%s): %d item(s) failed, first: %s', $action, count($result['errors']), $result['errors'][0]));
+            }
+
             foreach (array_slice($result['errors'], 0, 20) as $err) {
                 MigrationService::logEvent(LUMORA_CPG_IMPORTER_SOURCE, MigrationService::LOG_WARNING, $err);
             }
@@ -141,6 +146,10 @@ try {
             $sess['album_last_id']       = $result['last_id'];
             $sess['imported']['albums']  = ($sess['imported']['albums'] ?? 0) + $result['imported'];
 
+            if ($result['errors'] !== []) {
+                lumora_log('error', sprintf('Coppermine import (%s): %d item(s) failed, first: %s', $action, count($result['errors']), $result['errors'][0]));
+            }
+
             foreach (array_slice($result['errors'], 0, 20) as $err) {
                 MigrationService::logEvent(LUMORA_CPG_IMPORTER_SOURCE, MigrationService::LOG_WARNING, $err);
             }
@@ -164,6 +173,7 @@ try {
                 );
             } catch (\Throwable $e) {
                 // Cover failure must not abort the import — log and return gracefully.
+                lumora_log('error', 'Coppermine import: cover image assignment failed: ' . $e->getMessage());
                 MigrationService::logEvent(
                     LUMORA_CPG_IMPORTER_SOURCE,
                     MigrationService::LOG_WARNING,
@@ -216,6 +226,10 @@ try {
             $sess['img_last_id']         = $result['last_id'];
             $sess['imported']['images']  = ($sess['imported']['images'] ?? 0) + $result['imported'];
 
+            if ($result['errors'] !== []) {
+                lumora_log('error', sprintf('Coppermine import (%s): %d item(s) failed, first: %s', $action, count($result['errors']), $result['errors'][0]));
+            }
+
             foreach (array_slice($result['errors'], 0, 20) as $err) {
                 $level = str_contains($err, 'not found')
                     ? MigrationService::LOG_WARNING
@@ -264,5 +278,6 @@ try {
             cpg_json_error('Unknown action: ' . $action, 400);
     }
 } catch (\Throwable $e) {
+    lumora_log('error', 'Coppermine import failed (' . $action . '): ' . $e->getMessage());
     cpg_json_error('Import error: ' . $e->getMessage(), 500);
 }

@@ -192,6 +192,10 @@ if (empty($plugins)) {
                 . 'onclick="lumPluginSingleDelete(' . h($id_js) . ', this.dataset.confirm)">Delete</button>';
         }
 
+        $readme = lum_readme_panel($p['dir'], 'plugin-' . $p['id'], $p['name']);
+        $readme_btn = $readme['button'];
+        $modals_html .= $readme['modal'];
+
         $rows .= <<<HTML
 <div class="lum-adm-stat mb-3">
   <div class="d-flex justify-content-between align-items-start gap-3">
@@ -204,8 +208,8 @@ if (empty($plugins)) {
         {$incompatible_note}
       </div>
     </div>
-    <div class="flex-shrink-0 d-flex align-items-center gap-2">
-      {$admin_link}{$toggle_form}{$github_update_btn}{$update_btn}{$delete_btn}
+    <div class="flex-shrink-0 d-flex flex-wrap justify-content-end align-items-center gap-2">
+      {$readme_btn}{$admin_link}{$toggle_form}{$github_update_btn}{$update_btn}{$delete_btn}
     </div>
   </div>
 </div>

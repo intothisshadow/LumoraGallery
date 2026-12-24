@@ -63,15 +63,29 @@ class ThumbnailService
             $quality = max(1, min(100, (int) LumoraConfig::get('thumb_quality', 85)));
         }
 
+        $reason = 'no image processor (Imagick or GD) is available';
+        $ok     = false;
+
         if (extension_loaded('imagick')) {
-            return self::thumbImagick($source, $dest, $max_w, $max_h, $strip, $quality);
+            $reason = '';
+            $ok     = self::thumbImagick($source, $dest, $max_w, $max_h, $strip, $quality, $reason);
+        } elseif (extension_loaded('gd')) {
+            $reason = '';
+            $ok     = self::thumbGd($source, $dest, $max_w, $max_h, $quality, $reason);
         }
 
-        if (extension_loaded('gd')) {
-            return self::thumbGd($source, $dest, $max_w, $max_h, $quality);
+        if (!$ok) {
+            lumora_log_failure('Thumbnail generation failed for ' . self::logPath($source)
+                . ($reason !== '' ? ': ' . $reason : ''));
         }
 
-        return false;
+        return $ok;
+    }
+
+    /** A path as it should appear in a log message: relative to the gallery root. */
+    private static function logPath(string $path): string
+    {
+        return str_starts_with($path, LUMORA_ROOT) ? substr($path, strlen(LUMORA_ROOT)) : basename($path);
     }
 
     /**
@@ -90,7 +104,8 @@ class ThumbnailService
         int    $max_w,
         int    $max_h,
         bool   $strip   = true,
-        int    $quality = 85
+        int    $quality = 85,
+        string &$reason = ''
     ): bool {
         try {
             // [0] selects the first frame of animated GIFs / multi-page documents.
@@ -116,7 +131,7 @@ class ThumbnailService
 
             return file_exists($dest);
         } catch (\ImagickException $e) {
-            error_log('Lumora: Imagick thumb failed for ' . $source . ': ' . $e->getMessage());
+            $reason = $e->getMessage();
             return false;
         }
     }
@@ -132,8 +147,11 @@ class ThumbnailService
         string $dest,
         int    $max_w,
         int    $max_h,
-        int    $quality = 85
+        int    $quality = 85,
+        string &$reason = ''
     ): bool {
+        // Callers pass a gallery file whose name and folder they have validated.
+        /** @psalm-suppress TaintedInput */
         $info = getimagesize($source);
         if (!$info) return false;
 
@@ -146,15 +164,12 @@ class ThumbnailService
         // Cap: 50 MP total pixels OR either axis > 15 000 px.
         $max_pixels = 50_000_000;
         if ((int) $src_w * (int) $src_h > $max_pixels || $src_w > 15_000 || $src_h > 15_000) {
-            error_log(sprintf(
-                'Lumora: ThumbnailService::thumbGd rejected oversized source image: %s (%dx%d)',
-                $source,
-                $src_w,
-                $src_h
-            ));
+            $reason = sprintf('source image is too large (%dx%d)', $src_w, $src_h);
             return false;
         }
 
+        // Callers pass a gallery file whose name and folder they have validated.
+        /** @psalm-suppress TaintedInput */
         $src = match ($type) {
             IMAGETYPE_JPEG => imagecreatefromjpeg($source),
             IMAGETYPE_PNG  => imagecreatefrompng($source),
@@ -215,7 +230,10 @@ class ThumbnailService
         if ($max_w <= 0 && $max_h <= 0) return true;
 
         [$orig_w, $orig_h] = self::getImageDimensions($path);
-        if ($orig_w === 0 || $orig_h === 0) return false;
+        if ($orig_w === 0 || $orig_h === 0) {
+            lumora_log_failure('Could not resize ' . self::logPath($path) . ': its dimensions are unreadable.');
+            return false;
+        }
 
         // Treat 0 on a single axis as "no constraint": use a very large value so
         // the image is only constrained by the axis that has a real limit.
@@ -234,7 +252,7 @@ class ThumbnailService
 
         if (!$ok || !file_exists($tmp)) {
             if (file_exists($tmp)) unlink($tmp);
-            error_log('Lumora: ThumbnailService::resizeOriginal failed to generate resized version of ' . $path);
+            lumora_log_failure('Could not create a resized version of ' . self::logPath($path));
             return false;
         }
 
@@ -243,7 +261,7 @@ class ThumbnailService
         if (!rename($tmp, $path)) {
             if (!copy($tmp, $path)) {
                 unlink($tmp);
-                error_log('Lumora: Could not move resized original over ' . $path);
+                lumora_log_failure('Could not replace ' . self::logPath($path) . ' with its resized version.');
                 return false;
             }
             unlink($tmp);
@@ -398,16 +416,19 @@ class ThumbnailService
         $thumb_skipped = false;
 
         $original_path = lumora_album_path($folder) . $filename;
-        if (!file_exists($original_path)) return false;
+        if (!file_exists($original_path)) {
+            lumora_log('error', 'Batch add: file not found: ' . self::logPath($original_path));
+            return false;
+        }
 
         // ── 0. Max upload size check ─────────────────────────────────────────
         $max_mb = (int) LumoraConfig::get('max_upload_size_mb', 0);
         if ($max_mb > 0) {
             $file_bytes = self::getFilesize($original_path);
             if ($file_bytes > $max_mb * 1024 * 1024) {
-                error_log(sprintf(
-                    'Lumora: Skipping "%s" — file size %s exceeds limit of %d MB.',
-                    $filename,
+                lumora_log_failure(sprintf(
+                    'Batch add: skipped %s, file size %s exceeds the limit of %d MB.',
+                    self::logPath($original_path),
                     lumora_format_bytes($file_bytes),
                     $max_mb
                 ));
@@ -486,6 +507,20 @@ class ThumbnailService
      *         ok=false with error set on validation/processing failure.
      */
     public static function processCoverUpload(array $file, string $kind, ?string $old_filename): array
+    {
+        $result = self::storeCoverUpload($file, $kind, $old_filename);
+        if ($result['error'] !== null) {
+            lumora_log('error', 'Cover upload (' . $kind . ') rejected for '
+                . basename((string) ($file['name'] ?? '')) . ': ' . $result['error']);
+        }
+        return $result;
+    }
+
+    /**
+     * @param array{name?: string, tmp_name?: string, size?: int, error?: int} $file
+     * @return array{ok: bool, filename: string|null, error: string|null}
+     */
+    private static function storeCoverUpload(array $file, string $kind, ?string $old_filename): array
     {
         $error = $file['error'] ?? UPLOAD_ERR_NO_FILE;
         if ($error === UPLOAD_ERR_NO_FILE) {

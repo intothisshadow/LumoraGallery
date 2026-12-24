@@ -98,6 +98,8 @@ class ThemeRenderer
             require_once $theme_php;
         }
 
+        // The theme name is the configured theme or one from the installed-theme list.
+        /** @psalm-suppress TaintedInput */
         $template = file_get_contents($tpl_file);
         $base_url = lumora_base_url();
 

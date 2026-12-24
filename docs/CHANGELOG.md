@@ -8,12 +8,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **View README for themes and plugins.** Appearance and Plugins show a **View README** button for every theme or plugin that ships one. Markdown is shown formatted; `README.txt` and `README` stay plain text. The file is treated as untrusted: raw HTML appears as text, only web and mail links are clickable, and images are shown as links.
+- **Downloaded backups carry the site's domain in their file name**, for example `lumora-gallery-backup-example.com-v1.26.0-….zip`, so backups from several sites can be told apart. Stored backups keep their names.
+
 ### Changed
 
+- **Config Changes now records changes from every settings page**, not only Installation: Configuration (including config import), Appearance, Cache, Updates, the log retention setting and the On-Demand Thumbnails settings (plugin 0.4.1). Only values that actually change are recorded, and tokens and passwords are masked.
+- **The "Errors only" logging mode now fills the System Log** on the Logs page instead of writing only to the PHP error log. The same error is stored at most once an hour.
+- **System Log entries are now removed after the retention period set on the Logs page** (90 days by default), including album visit entries stored by the "All visits" mode. Older entries are deleted the first time you open the Logs page after updating.
+- **Failed gallery operations are now logged:** thumbnail generation and resizing, batch add, cover and replacement uploads, image move and delete, thumbnail and integrity tools, Coppermine imports (importer 1.4.2) and plugin and theme installs or loading.
 - **Updates is now the first item in the admin Maintenance menu**, with Import second.
 
 ### Fixed
 
+- **Links to a tab on the Logs page now open that tab** instead of always showing Security & Admin Events.
 - **The update's database backup no longer fails on hosts with a statement time limit.** On servers that cap query time (`max_statement_time` on MariaDB, `max_execution_time` on MySQL), the backup of a large table could stop with "Query execution was interrupted". The backup now lifts the limit for its own connection. A failed backup is also written to the update log, which it was not before.
 - **Stylesheets and scripts now carry a UTF-8 charset.** Opening a theme or plugin CSS or JS file directly in a browser could show characters such as `—` as `â€”`, depending on where the first non-ASCII character sat in the file. A rule in the root `.htaccess` sends the charset. Pages were never affected, because the page's own encoding applies to the files it links.
 

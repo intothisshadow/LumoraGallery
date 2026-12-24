@@ -76,9 +76,8 @@ function lumora_ensure_session(): void
  * Log an event according to the configured log_mode.
  *
  * 'off'    — nothing is written.
- * 'errors' — only events of $type === 'error' are written to the PHP error log.
- * 'all'    — all events are written to the PHP error log AND inserted into
- *            {PREFIX}log (requires the table added in DB version 2).
+ * 'errors' — only 'error' events, to the PHP error log and {PREFIX}log.
+ * 'all'    — every event, to both.
  *
  * @param string $type    Short event category: 'visit', 'error', 'info'.
  * @param string $message Human-readable description of the event.
@@ -92,20 +91,20 @@ function lumora_log(string $type, string $message): void
 
     error_log('Lumora [' . $type . ']: ' . $message);
 
-    if ($mode === 'all') {
-        try {
-            LumoraDB::query(
-                'INSERT INTO `{PREFIX}log` (type, message, ip) VALUES (?, ?, ?)',
-                [
-                    substr($type, 0, 16),
-                    substr($message, 0, 65535),
-                    substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45),
-                ]
-            );
-        } catch (\Throwable) {
-            // {PREFIX}log table absent on pre-v2 installs; fail silently.
-        }
+    LogService::writeSystemLog($type, $message, (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+}
+
+/**
+ * Log a failed operation. Unlike lumora_log(), it still reaches the PHP error
+ * log when logging is off.
+ */
+function lumora_log_failure(string $message): void
+{
+    if (lumora_config('log_mode', 'off') === 'off') {
+        error_log('Lumora: ' . $message);
+        return;
     }
+    lumora_log('error', $message);
 }
 
 // ── Output helpers ────────────────────────────────────────────────────────────
@@ -351,6 +350,8 @@ function lumora_theme_primary_stylesheet(string $theme): ?string
     $tpl_path = lumora_theme_path($theme) . 'template.html';
     if (!is_readable($tpl_path)) return null;
 
+    // The theme name is the configured theme or one from the installed-theme list.
+    /** @psalm-suppress TaintedInput */
     $html = file_get_contents($tpl_path, false, null, 0, 16384);
     if ($html === false) return null;
 
@@ -383,6 +384,8 @@ function lumora_get_theme_meta(string $theme): array
     $css_path = lumora_theme_primary_stylesheet($theme);
     if ($css_path === null) return $meta;
 
+    // The theme name is the configured theme or one from the installed-theme list.
+    /** @psalm-suppress TaintedInput */
     $head = file_get_contents($css_path, false, null, 0, 8192);
     if ($head === false) return $meta;
 

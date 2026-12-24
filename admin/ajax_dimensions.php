@@ -90,7 +90,7 @@ try {
         );
     }
 } catch (PDOException $e) {
-    error_log('Lumora dimensions scan query error: ' . $e->getMessage());
+    lumora_log_failure('Dimensions scan query error: ' . $e->getMessage());
     http_response_code(500);
     echo json_encode(['error' => 'Database error during scan']);
     exit;
@@ -125,6 +125,7 @@ foreach ($rows as $row) {
     if ($width === 0 || $height === 0) {
         // File exists but getimagesize() could not read it (corrupt / unsupported format).
         $errors[] = 'Unreadable: ' . $row['filename'];
+        lumora_log('error', 'Dimensions scan: unreadable image albums/' . $row['folder'] . '/' . $row['filename']);
         $skipped++;
         continue;
     }
@@ -139,7 +140,7 @@ foreach ($rows as $row) {
         $updated++;
     } catch (PDOException $e) {
         $errors[] = 'DB error for ID ' . (int) $row['id'];
-        error_log('Lumora dimensions update error (id=' . (int) $row['id'] . '): ' . $e->getMessage());
+        lumora_log_failure('Dimensions update error (id=' . (int) $row['id'] . '): ' . $e->getMessage());
     }
 }
 

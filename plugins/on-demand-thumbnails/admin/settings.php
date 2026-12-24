@@ -64,6 +64,11 @@ if (!PluginService::isEnabled('on-demand-thumbnails')) {
     lum_admin_page('On-Demand Thumbnails', $content, 'on_demand_thumbnails');
 }
 
+// Older Lumora versions have no audited setter.
+$save_setting = method_exists(InstallationService::class, 'saveSetting')
+    ? InstallationService::saveSetting(...)
+    : LumoraConfig::set(...);
+
 // ── POST: handle all write actions ───────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     lumora_csrf_validate();
@@ -89,14 +94,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!in_array($max, OnDemandRateLimitService::SELECTABLE_MAX_REQUESTS, true)) {
                 $max = OnDemandRateLimitService::DEFAULT_MAX_REQUESTS;
             }
-            LumoraConfig::set('odt_rate_limit_enabled', $enabled);
-            LumoraConfig::set('odt_rate_limit_max_requests', (string) $max);
+            $save_setting('odt_rate_limit_enabled', $enabled);
+            $save_setting('odt_rate_limit_max_requests', (string) $max);
             lum_flash('Rate limit settings saved.');
             lumora_redirect($base . '#rate-limit');
             break;
 
         case 'save_batch_mode':
-            LumoraConfig::set('odt_batch_default_mode', OnDemandThumbnailService::normalizeBatchMode((string) ($_POST['batch_mode'] ?? '')));
+            $save_setting('odt_batch_default_mode', OnDemandThumbnailService::normalizeBatchMode((string) ($_POST['batch_mode'] ?? '')));
             lum_flash('Batch Add default saved.');
             lumora_redirect($base . '#batch-add');
             break;

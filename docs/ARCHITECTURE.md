@@ -64,13 +64,14 @@ Lumora/
 │   ├── services/               Static service classes (business logic layer)
 │   │   ├── LumoraConfig.php    Config cache — load(), get(), set()
 │   │   ├── DatabaseUnavailableResponse.php  The retryable 503 answer sent when the database can't be reached
-│   │   ├── LogService.php      Admin event log ({PREFIX}admin_log) — logins, staff account and plugin changes
+│   │   ├── LogService.php      Admin event log ({PREFIX}admin_log) — logins, staff account and plugin changes; writes and prunes {PREFIX}log
 │   │   ├── AdminAlertService.php  Condensed alerts at the top of the admin sidebar (cache-only, filterable by plugins)
 │   │   ├── PluginUpdateService.php  Updates bundled plugins from GitHub release packages, independently of a core update
 │   │   ├── ThemeUpdateService.php   The same for the bundled theme, versioned by its stylesheet's Version: header
 │   │   ├── GalleryService.php  Category, album, image, stats, visitor-tracking queries
 │   │   ├── ThumbnailService.php Thumbnail generation, resizing, metadata, batch-add, category/album cover upload validation and storage
 │   │   ├── ThemeRenderer.php   All HTML output: pages, grids, breadcrumbs, lightbox
+│   │   ├── ReadmeService.php   Finds and safely renders a theme's or plugin's README for the admin
 │   │   ├── ThemeService.php    Theme card grid metadata, screenshot discovery, install/update/delete from ZIP
 │   │   ├── MigrationService.php Import status tracking, plugin discovery, event logging
 │   │   ├── UpdateService.php   Release check via the configured provider (GitHub Releases by default), version comparison, cache TTL follows the check-frequency setting (24h/7d)
@@ -349,7 +350,7 @@ building a plugin/import script.
 | `max_image_width` | 0 | Max width for stored originals in px; 0 = no limit |
 | `max_image_height` | 0 | Max height for stored originals in px; 0 = no limit |
 | `count_album_views` | 1 | Toggle album hit counter (`0` = off, `1` = on) |
-| `log_mode` | off | Logging: `off`, `errors` (PHP error log), or `all` (error log + DB) |
+| `log_mode` | off | Logging: `off`, `errors`, or `all` (adds visits and info messages); written to the PHP error log and `{PREFIX}log`, pruned after `admin_log_retention_days` |
 | `gallery_offline` | 0 | Maintenance mode — shows HTTP 503 to non-admins when `1` |
 | `latest_albums_count` | 5 | Number of recently updated albums shown on the home page; `0` = hide section |
 | `latest_images_count` | 8 | Number of images shown in the "Latest Additions" grid on the home page; `0` = hide section |

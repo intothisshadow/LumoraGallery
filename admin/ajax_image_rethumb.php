@@ -69,6 +69,7 @@ if (!lumora_has_permission('manage_images')) {
 $original_path = lumora_album_path($image['folder']) . $image['filename'];
 
 if (!is_file($original_path)) {
+    lumora_log('error', 'Rethumb: original not found: albums/' . $image['folder'] . '/' . $image['filename']);
     echo json_encode(['ok' => false, 'message' => 'Original file not found on disk.']);
     exit;
 }

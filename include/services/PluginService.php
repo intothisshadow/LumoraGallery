@@ -112,8 +112,8 @@ class PluginService
                 $data['manifest_path'] = $manifest_path;
                 $data['dir']           = dirname($manifest_path) . DIRECTORY_SEPARATOR;
                 $plugins[]             = $data;
-            } catch (\Throwable) {
-                // Skip malformed or unreadable manifests.
+            } catch (\Throwable $e) {
+                lumora_log_failure('Plugin manifest skipped (' . basename(dirname($manifest_path)) . '/plugin.json): ' . $e->getMessage());
             }
         }
 
@@ -226,7 +226,7 @@ class PluginService
                 try {
                     require $path;
                 } catch (\Throwable $e) {
-                    error_log('Lumora: plugin "' . $plugin['id'] . '" activation failed: ' . $e->getMessage());
+                    lumora_log_failure('Plugin "' . $plugin['id'] . '" activation failed: ' . $e->getMessage());
                     return false;
                 }
             }
@@ -254,7 +254,7 @@ class PluginService
                 try {
                     require $path;
                 } catch (\Throwable $e) {
-                    error_log('Lumora: plugin "' . $plugin['id'] . '" deactivation failed: ' . $e->getMessage());
+                    lumora_log_failure('Plugin "' . $plugin['id'] . '" deactivation failed: ' . $e->getMessage());
                 }
             }
         }
@@ -336,14 +336,14 @@ class PluginService
 
         $path = $plugin['dir'] . $plugin['uninstall'];
         if (!is_file($path)) {
-            error_log('Lumora: plugin "' . $plugin['id'] . '" declares a missing uninstall script.');
+            lumora_log_failure('Plugin "' . $plugin['id'] . '" declares a missing uninstall script.');
             return false;
         }
 
         try {
             require $path;
         } catch (\Throwable $e) {
-            error_log('Lumora: plugin "' . $plugin['id'] . '" uninstall failed: ' . $e->getMessage());
+            lumora_log_failure('Plugin "' . $plugin['id'] . '" uninstall failed: ' . $e->getMessage());
             return false;
         }
         return true;
@@ -360,7 +360,7 @@ class PluginService
      */
     public static function installFromZip(string $tmpPath): array
     {
-        return self::processZip($tmpPath, null);
+        return self::logZipFailure('Plugin install', self::processZip($tmpPath, null));
     }
 
     /**
@@ -383,7 +383,7 @@ class PluginService
         if (!$found) {
             return ['success' => false, 'message' => 'That plugin could not be found.', 'id' => null];
         }
-        return self::processZip($tmpPath, $id);
+        return self::logZipFailure('Plugin update (' . $id . ')', self::processZip($tmpPath, $id));
     }
 
     /**
@@ -397,6 +397,18 @@ class PluginService
      *
      * @return array{success: bool, message: string, id: string|null}
      */
+    /**
+     * @param array{success: bool, message: string, id: string|null} $result
+     * @return array{success: bool, message: string, id: string|null}
+     */
+    private static function logZipFailure(string $action, array $result): array
+    {
+        if (!$result['success']) {
+            lumora_log('error', $action . ' failed: ' . $result['message']);
+        }
+        return $result;
+    }
+
     private static function processZip(string $tmpPath, ?string $targetId): array
     {
         if (!is_file($tmpPath)) {
@@ -647,7 +659,7 @@ class PluginService
             try {
                 require_once $path;
             } catch (\Throwable $e) {
-                error_log('Lumora: plugin "' . $plugin['id'] . '" bootstrap failed: ' . $e->getMessage());
+                lumora_log_failure('Plugin "' . $plugin['id'] . '" bootstrap failed: ' . $e->getMessage());
             }
         }
     }

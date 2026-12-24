@@ -46,6 +46,30 @@ class BackupService
     // ── Path helpers ──────────────────────────────────────────────────────────
 
     /** Directory where backup ZIP archives are stored. */
+    /**
+     * The name a backup is downloaded as: the stored name with the site's
+     * domain (and subdirectory) from base_url added. Stored names are unchanged.
+     */
+    public static function downloadName(string $filename): string
+    {
+        $parts = parse_url(trim((string) LumoraConfig::get('base_url', '')));
+        $clean = static fn(string $s): string => trim((string) preg_replace('/[^a-z0-9.-]+/', '-', strtolower($s)), '.-');
+
+        $host = $clean((string) ($parts['host'] ?? ''));
+        if ($host === '') {
+            return $filename;
+        }
+
+        $segments = array_map($clean, explode('/', (string) ($parts['path'] ?? '')));
+        $site     = implode('_', array_filter([$host, ...$segments], static fn(string $s): bool => $s !== ''));
+
+        return (string) preg_replace(
+            '/^lumora-gallery-backup-/',
+            'lumora-gallery-backup-' . substr($site, 0, 100) . '-',
+            $filename
+        );
+    }
+
     private static function backupsDir(): string
     {
         return UpdaterService::updatesDir() . 'backups' . DIRECTORY_SEPARATOR;

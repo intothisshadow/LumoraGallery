@@ -96,6 +96,8 @@ class ThemeService
         $dir = lumora_theme_path($folder);
         if (!is_dir($dir)) return [];
 
+        // The theme name is the configured theme or one from the installed-theme list.
+        /** @psalm-suppress TaintedInput */
         $entries = scandir($dir) ?: [];
         $extPattern = implode('|', array_map(
             static fn(string $ext): string => preg_quote($ext, '/'),
@@ -131,7 +133,7 @@ class ThemeService
      */
     public static function installFromZip(string $tmpPath): array
     {
-        return self::processZip($tmpPath, null);
+        return self::logZipFailure('Theme install', self::processZip($tmpPath, null));
     }
 
     /**
@@ -154,7 +156,7 @@ class ThemeService
         if (!in_array($folder, lumora_list_themes(), true)) {
             return ['success' => false, 'message' => 'That theme could not be found.', 'folder' => null];
         }
-        return self::processZip($tmpPath, $folder);
+        return self::logZipFailure('Theme update (' . $folder . ')', self::processZip($tmpPath, $folder));
     }
 
     /**
@@ -164,6 +166,18 @@ class ThemeService
      *
      * @return array{success: bool, message: string, folder: string|null}
      */
+    /**
+     * @param array{success: bool, message: string, folder: string|null} $result
+     * @return array{success: bool, message: string, folder: string|null}
+     */
+    private static function logZipFailure(string $action, array $result): array
+    {
+        if (!$result['success']) {
+            lumora_log('error', $action . ' failed: ' . $result['message']);
+        }
+        return $result;
+    }
+
     private static function processZip(string $tmpPath, ?string $targetFolder): array
     {
         if (!is_file($tmpPath)) {
@@ -334,6 +348,7 @@ class ThemeService
         UpdaterService::removeDirectory(LUMORA_THEMES_PATH . $folder);
 
         if (is_dir(LUMORA_THEMES_PATH . $folder)) {
+            lumora_log('error', 'Theme delete failed: themes/' . $folder . ' could not be fully removed.');
             return ['success' => false, 'message' => 'The theme could not be fully removed. Check file permissions.'];
         }
 

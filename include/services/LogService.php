@@ -5,12 +5,8 @@ declare(strict_types=1);
  *
  * Writes to and queries {PREFIX}admin_log (Migration0010, DB version 16) —
  * a small, always-on audit trail of security/admin events: login successes
- * and failures, and staff account and plugin changes. Distinct from the
- * existing {PREFIX}log table (see `lumora_log()` in functions.php), which
- * only records entries when `log_mode` is 'all' and mixes in every page
- * visit; this table is written unconditionally and only ever holds
- * security/audit-relevant rows, so it stays small and readable regardless
- * of that setting.
+ * and failures, and staff account and plugin changes. Written regardless of
+ * `log_mode`. Also writes and prunes {PREFIX}log for lumora_log().
  *
  * Every write is wrapped in a try/catch and fails silently on a pre-
  * Migration0010 install where {PREFIX}admin_log does not yet exist, the
@@ -80,6 +76,66 @@ class LogService
             ]);
         } catch (\Throwable) {
             // {PREFIX}admin_log absent on pre-Migration0010 installs; fail silently.
+        }
+    }
+
+    /** The configured retention window, in days, shared by both log tables. */
+    public static function retentionDays(): int
+    {
+        $days = (int) LumoraConfig::get('admin_log_retention_days', self::DEFAULT_RETENTION_DAYS);
+        return $days >= 1 ? min(3650, $days) : self::DEFAULT_RETENTION_DAYS;
+    }
+
+    /**
+     * Store one {PREFIX}log row for lumora_log(). An error identical to one
+     * stored within the last hour is skipped, so a fault that recurs on every
+     * request cannot fill the table.
+     */
+    public static function writeSystemLog(string $type, string $message, string $ip): void
+    {
+        $type    = substr($type, 0, 16);
+        $message = substr(str_replace(LUMORA_ROOT, '', $message), 0, 65535);
+
+        try {
+            if ($type === 'error') {
+                $recent = LumoraDB::fetchValue(
+                    'SELECT id FROM `{PREFIX}log`
+                      WHERE type = ? AND created_at >= (NOW() - INTERVAL 1 HOUR) AND message = ? LIMIT 1',
+                    [$type, $message]
+                );
+                if ($recent) {
+                    return;
+                }
+            }
+
+            LumoraDB::query(
+                'INSERT INTO `{PREFIX}log` (type, message, ip) VALUES (?, ?, ?)',
+                [$type, $message, substr($ip, 0, 45)]
+            );
+
+            // Prunes now and then even if nobody opens the Logs page.
+            if (random_int(1, 200) === 1) {
+                self::pruneSystemLog(self::retentionDays());
+            }
+        } catch (\Throwable) {
+            // {PREFIX}log absent or unreachable; logging must never break the caller.
+        }
+    }
+
+    /**
+     * Delete {PREFIX}log rows older than the retention window.
+     *
+     * @return int Rows removed.
+     */
+    public static function pruneSystemLog(int $days): int
+    {
+        try {
+            return LumoraDB::query(
+                'DELETE FROM `{PREFIX}log` WHERE created_at < (NOW() - INTERVAL ? DAY)',
+                [max(1, $days)]
+            )->rowCount();
+        } catch (\Throwable) {
+            return 0;
         }
     }
 

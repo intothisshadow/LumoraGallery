@@ -89,6 +89,7 @@ foreach ($ids as $id) {
     // Delete original (non-fatal if already absent).
     if (is_file($orig_path) && !unlink($orig_path)) {
         $errors[] = 'Image #' . $id . ' (' . $image['filename'] . '): could not delete original file.';
+        lumora_log('error', 'Image delete: could not delete albums/' . $image['folder'] . '/' . $image['filename']);
     }
 
     // Delete thumbnail (non-fatal if absent).

@@ -642,3 +642,33 @@ function lum_admin_page(string $title, string $content, string $active = ''): ne
 HTML;
     exit;
 }
+
+/**
+ * "View README" button and its modal for a theme or plugin folder. Both strings
+ * are empty when the folder has no README.
+ *
+ * @return array{button: string, modal: string}
+ */
+function lum_readme_panel(string $dir, string $id, string $name): array
+{
+    $html = ReadmeService::renderForDirectory($dir);
+    if ($html === null) {
+        return ['button' => '', 'modal' => ''];
+    }
+
+    $id_h   = h('lum-readme-' . preg_replace('/[^a-z0-9_-]/i', '-', $id));
+    $name_h = h($name);
+
+    $button = '<button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#'
+        . $id_h . '">View README</button>';
+    $modal = '<div class="modal fade" id="' . $id_h . '" tabindex="-1" aria-labelledby="' . $id_h . '-label" aria-hidden="true">'
+        . '<div class="modal-dialog modal-dialog-scrollable modal-lg"><div class="modal-content">'
+        . '<div class="modal-header">'
+        . '<h2 class="modal-title h5" id="' . $id_h . '-label">README: ' . $name_h . '</h2>'
+        . '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>'
+        . '</div>'
+        . '<div class="modal-body lum-readme">' . $html . '</div>'
+        . '</div></div></div>';
+
+    return ['button' => $button, 'modal' => $modal];
+}

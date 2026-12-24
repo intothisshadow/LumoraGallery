@@ -99,6 +99,9 @@ if (!AlbumAssignmentService::userCanAccessAlbum($current_user_id, $album_id)) {
 // ── Scan for new images ───────────────────────────────────────────────────────
 // lumora_scan_new_images() filters out files already in the DB, so the list
 // shrinks naturally as each chunk is processed.  We always slice from index 0.
+if (!is_dir(lumora_album_path($album['folder']))) {
+    lumora_log('error', 'Batch add: album folder is missing: albums/' . $album['folder']);
+}
 $all_new = lumora_scan_new_images($album['folder'], $album_id);
 $chunk   = array_slice($all_new, 0, $limit);
 $done    = count($all_new) <= $limit; // true when this is the last (or only) chunk
@@ -112,7 +115,12 @@ $errors         = [];
 set_time_limit(180);
 
 foreach ($chunk as $filename) {
-    $result = ThumbnailService::batchAddImage($filename, $album['folder'], $album_id, $current_user_id, $batch_opts, $skipped);
+    try {
+        $result = ThumbnailService::batchAddImage($filename, $album['folder'], $album_id, $current_user_id, $batch_opts, $skipped);
+    } catch (\Throwable $e) {
+        lumora_log_failure('Batch add failed for albums/' . $album['folder'] . '/' . $filename . ': ' . $e->getMessage());
+        $result = false;
+    }
     if ($result !== false) {
         $processed++;
         if ($skipped) $thumbs_skipped++;

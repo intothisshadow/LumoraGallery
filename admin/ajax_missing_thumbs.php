@@ -91,7 +91,7 @@ try {
         );
     }
 } catch (PDOException $e) {
-    error_log('Lumora missing-thumbs regen query error: ' . $e->getMessage());
+    lumora_log_failure('Missing-thumbnail scan query error: ' . $e->getMessage());
     http_response_code(500);
     echo json_encode(['error' => 'Database error during scan']);
     exit;
@@ -140,8 +140,6 @@ foreach ($rows as $row) {
         $regenerated++;
     } else {
         $errors[] = 'Failed: ' . $row['filename'];
-        error_log('Lumora: missing-thumbnail regeneration failed for image ID ' . (int) $row['id']
-            . ' (' . $orig_path . ')');
     }
 }
 

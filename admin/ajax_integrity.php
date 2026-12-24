@@ -98,7 +98,7 @@ try {
         );
     }
 } catch (PDOException $e) {
-    error_log('Lumora integrity scan query error: ' . $e->getMessage());
+    lumora_log_failure('Integrity scan query error: ' . $e->getMessage());
     http_response_code(500);
     echo json_encode(['error' => 'Database error during scan']);
     exit;

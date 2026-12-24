@@ -136,6 +136,7 @@ foreach ($ids as $id) {
     // Refuse to overwrite an existing file in the target folder.
     if (is_file($orig_dst)) {
         $errors[] = $filename . ': a file with this name already exists in the target album.';
+        lumora_log('error', 'Image move: ' . $filename . ' already exists in albums/' . $target_folder);
         continue;
     }
 
@@ -147,6 +148,7 @@ foreach ($ids as $id) {
                 unlink($orig_src);
             } else {
                 $errors[] = $filename . ': could not move original file.';
+                lumora_log('error', 'Image move: could not move albums/' . $src_folder . '/' . $filename . ' to albums/' . $target_folder);
                 continue;
             }
         }

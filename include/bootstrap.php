@@ -112,6 +112,7 @@ require_once LUMORA_INCLUDE . 'services/PluginUpdateService.php';
 require_once LUMORA_INCLUDE . 'services/ThemeUpdateService.php';
 require_once LUMORA_INCLUDE . 'services/AdminAlertService.php';
 require_once LUMORA_INCLUDE . 'services/LogService.php';
+require_once LUMORA_INCLUDE . 'services/ReadmeService.php';
 
 // ── 8–11. Legacy includes (wrappers + utilities) ─────────────────────────────
 require_once LUMORA_INCLUDE . 'functions.php';

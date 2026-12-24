@@ -32,11 +32,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $act = $_POST['action'] ?? '';
 
     if ($act === 'activate_theme') {
-        $folder = (string) ($_POST['folder'] ?? '');
-        if (!in_array($folder, lumora_list_themes(), true)) {
+        // The stored name comes from the installed list, not from the request.
+        $themes = lumora_list_themes();
+        $index  = array_search((string) ($_POST['folder'] ?? ''), $themes, true);
+        if ($index === false) {
             lum_flash('That theme could not be found.', 'danger');
         } else {
-            lumora_set_config('theme', $folder);
+            $folder = $themes[$index];
+            InstallationService::saveSetting('theme', $folder);
             lum_flash('Theme "' . $folder . '" activated.');
         }
         lumora_redirect($base);
@@ -81,9 +84,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $bool_keys = ['show_powered_by'];
         foreach ($allowed as $key) {
             if (in_array($key, $bool_keys, true)) {
-                lumora_set_config($key, LumoraConfig::sanitizeValue($key, $_POST[$key] ?? '0'));
+                InstallationService::saveSetting($key, LumoraConfig::sanitizeValue($key, $_POST[$key] ?? '0'));
             } elseif (isset($_POST[$key])) {
-                lumora_set_config($key, LumoraConfig::sanitizeValue($key, $_POST[$key]));
+                InstallationService::saveSetting($key, LumoraConfig::sanitizeValue($key, $_POST[$key]));
             }
         }
         lum_flash('Display settings saved.');
@@ -160,6 +163,9 @@ foreach ($themes as $t) {
             . '</form>'
         : '<button type="button" class="btn btn-sm btn-primary" disabled>Active</button>';
 
+    $readme = lum_readme_panel(lumora_theme_path($t['folder']), 'theme-' . $t['folder'], $t['name']);
+    $modals_html .= $readme['modal'];
+
     $cards_html .= '<div class="lum-theme-card' . ($t['is_active'] ? ' lum-theme-card--active' : '') . '">'
         . '<div class="lum-theme-card__screenshot-wrap">' . $thumb_html . '</div>'
         . '<div class="lum-theme-card__body">'
@@ -170,6 +176,7 @@ foreach ($themes as $t) {
         . $github_update_btn
         . '<a href="' . $preview_url . '" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Preview &#x2197;</a>'
         . '<button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#' . h($modal_id) . '">Details</button>'
+        . $readme['button']
         . '</div></div></div>';
 
     // Details modal: metadata, screenshot gallery, Update/Delete forms.

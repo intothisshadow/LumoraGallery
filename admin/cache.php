@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($act === 'save_cache_purge') {
         $on = LumoraConfig::sanitizeValue('litespeed_cache_purge', $_POST['litespeed_cache_purge'] ?? '0');
-        LumoraConfig::set('litespeed_cache_purge', $on);
+        InstallationService::saveSetting('litespeed_cache_purge', $on);
         lum_flash($on === '1' ? 'LiteSpeed Cache Purge enabled.' : 'LiteSpeed Cache Purge disabled.');
         lumora_redirect($self);
     }
@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $result = CacheHeaderService::writePageCacheRules($ttl);
         if ($result['success']) {
-            LumoraConfig::set('litespeed_page_cache_ttl', (string) $ttl);
+            InstallationService::saveSetting('litespeed_page_cache_ttl', (string) $ttl);
         }
         lum_flash(
             $result['success'] ? 'Page caching enabled (' . $ttl . 's TTL).' : $result['error'],
@@ -76,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($act === 'remove_page_cache') {
         $result = CacheHeaderService::removePageCacheRules();
         if ($result['success']) {
-            LumoraConfig::set('litespeed_page_cache_ttl', '0');
+            InstallationService::saveSetting('litespeed_page_cache_ttl', '0');
         }
         lum_flash(
             $result['success'] ? 'Page caching disabled.' : $result['error'],

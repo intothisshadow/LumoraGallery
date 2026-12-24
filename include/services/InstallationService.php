@@ -456,6 +456,42 @@ class InstallationService
     // ── Audit log ─────────────────────────────────────────────────────────────
 
     /**
+     * Save one setting and record it in the audit table, but only when the
+     * value actually changes. The signed-in user is recorded as the actor.
+     *
+     * @return bool True when the value changed.
+     */
+    public static function saveSetting(string $key, string $value): bool
+    {
+        $old = (string) LumoraConfig::get($key, '');
+        if ($old === $value) {
+            return false;
+        }
+
+        LumoraConfig::set($key, $value);
+
+        $user = lumora_current_user() ?? [];
+        self::logConfigChange(
+            (int) ($user['user_id'] ?? 0),
+            (string) ($user['username'] ?? 'admin'),
+            (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
+            $key,
+            $old,
+            $value
+        );
+        return true;
+    }
+
+    /** Stand-in for a secret value, so the audit table never stores it. */
+    private static function maskSecret(string $key, string $value): string
+    {
+        if ($value === '' || preg_match('/token|password|passwd|secret|api_key|license_key/i', $key) !== 1) {
+            return $value;
+        }
+        return '********';
+    }
+
+    /**
      * Write one entry to the {PREFIX}config_changes audit table.
      * Fails silently on pre-v8 installs where the table does not yet exist.
      */
@@ -473,8 +509,8 @@ class InstallationService
                 'username'  => substr($username, 0, 50),
                 'ip'        => substr($ip, 0, 45),
                 'key'       => substr($key, 0, 64),
-                'old_value' => $old_value,
-                'new_value' => $new_value,
+                'old_value' => self::maskSecret($key, $old_value),
+                'new_value' => self::maskSecret($key, $new_value),
             ]);
         } catch (\Throwable) {
             // {PREFIX}config_changes absent on pre-v8 installs; fail silently.

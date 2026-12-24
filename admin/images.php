@@ -106,23 +106,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $up_size = (int)   ($_FILES['new_image']['size']      ?? 0);
             $max_mb  = (int)   lumora_config('max_upload_size_mb', 0);
             $file_ok = true;
+            $reject  = static function (string $reason) use ($image): void {
+                lum_flash($reason, 'danger');
+                lumora_log('error', 'Image replacement rejected for albums/' . $image['folder'] . '/' . $image['filename'] . ': ' . $reason);
+            };
 
             if ($max_mb > 0 && $up_size > $max_mb * 1024 * 1024) {
-                lum_flash('Replacement file exceeds the configured maximum size (' . $max_mb . ' MB).', 'danger');
+                $reject('Replacement file exceeds the configured maximum size (' . $max_mb . ' MB).');
                 $file_ok = false;
             }
             if ($file_ok && !lumora_is_allowed_image($up_name)) {
-                lum_flash('File type not allowed. Permitted extensions: ' . implode(', ', lumora_allowed_extensions()) . '.', 'danger');
+                $reject('File type not allowed. Permitted extensions: ' . implode(', ', lumora_allowed_extensions()) . '.');
                 $file_ok = false;
             }
             if ($file_ok && getimagesize($tmp) === false) {
-                lum_flash('Uploaded file is not a valid image.', 'danger');
+                $reject('Uploaded file is not a valid image.');
                 $file_ok = false;
             }
             if ($file_ok) {
                 $dest_path = lumora_album_path($image['folder']) . $image['filename'];
                 if (!move_uploaded_file($tmp, $dest_path)) {
-                    lum_flash('Could not save the uploaded file. Check folder permissions.', 'danger');
+                    $reject('Could not save the uploaded file. Check folder permissions.');
                     $file_ok = false;
                 }
             }
@@ -140,6 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         } elseif ($upload_error !== UPLOAD_ERR_NO_FILE) {
             lum_flash('File upload error (PHP error code ' . $upload_error . '). Please try again.', 'warning');
+            lumora_log('error', 'Image replacement upload failed for albums/' . $image['folder'] . '/' . $image['filename'] . ': PHP error code ' . $upload_error);
         }
 
         LumoraDB::update('images', $updates, 'id = ?', [$post_id]);

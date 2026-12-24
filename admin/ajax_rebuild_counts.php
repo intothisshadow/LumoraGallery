@@ -40,7 +40,7 @@ try {
     $changed = GalleryService::rebuildAlbumCounts();
     $albums  = (int) LumoraDB::fetchValue('SELECT COUNT(*) FROM `{PREFIX}albums`');
 } catch (PDOException $e) {
-    error_log('Lumora rebuild counts error: ' . $e->getMessage());
+    lumora_log_failure('Rebuild album counts failed: ' . $e->getMessage());
     http_response_code(500);
     echo json_encode(['error' => 'Database error while rebuilding counts']);
     exit;

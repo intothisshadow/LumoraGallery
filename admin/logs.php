@@ -11,14 +11,12 @@ declare(strict_types=1);
  *   - Config Changes — the existing {PREFIX}config_changes audit trail
  *     (InstallationService::logConfigChange()), previously written but
  *     never surfaced anywhere in the admin UI.
- *   - System Log — recent error/info entries from the existing {PREFIX}log
- *     table (see `lumora_log()` in functions.php), only populated when
- *     `log_mode` is 'errors' or 'all' in Configuration.
+ *   - System Log — recent error/info entries from the {PREFIX}log table,
+ *     filled according to `log_mode` (see `lumora_log()`).
  *
- * Retention for the Security & Admin Events table is configurable
+ * Retention for the Security & Admin Events and System Log tables is configurable
  * (`admin_log_retention_days`, default LogService::DEFAULT_RETENTION_DAYS)
- * and pruned opportunistically on each load of this page — the table stays
- * small enough that a dedicated cron job isn't warranted.
+ * and pruned opportunistically on each load of this page.
  *
  * @package    LumoraGallery
  * @subpackage Admin
@@ -46,15 +44,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (($_POST['action'] ?? '') === 'save_retention') {
         $days = lumora_int($_POST['retention_days'] ?? LogService::DEFAULT_RETENTION_DAYS, LogService::DEFAULT_RETENTION_DAYS, 1, 3650);
-        LumoraConfig::set('admin_log_retention_days', (string) $days);
+        InstallationService::saveSetting('admin_log_retention_days', (string) $days);
         lum_flash('Retention updated to ' . $days . ' days.');
     }
     lumora_redirect($base . '#security');
 }
 
 // Opportunistic prune — cheap on an indexed, small table; runs on every GET.
-$retention_days = lumora_int(lumora_config('admin_log_retention_days', LogService::DEFAULT_RETENTION_DAYS), LogService::DEFAULT_RETENTION_DAYS, 1, 3650);
+$retention_days = LogService::retentionDays();
 LogService::pruneOlderThan($retention_days);
+LogService::pruneSystemLog($retention_days);
 
 // ── Pagination preferences (Security & Admin Events tab) ────────────────────
 $per_page_opts = [25, 50, 100];
@@ -257,7 +256,7 @@ $content = <<<HTML
 
     <div class="lum-adm-card mt-3">
       <h5 class="mb-1">Retention</h5>
-      <p class="text-muted small mb-3">Security &amp; admin events older than this many days are pruned automatically.</p>
+      <p class="text-muted small mb-3">Security &amp; admin events and System Log entries older than this many days are pruned automatically.</p>
       <form method="post" action="{$base_h}" class="d-flex align-items-center gap-2">
         <input type="hidden" name="action"     value="save_retention">
         <input type="hidden" name="csrf_token" value="{$csrf_h}">
@@ -272,7 +271,7 @@ $content = <<<HTML
 
   <!-- ── Config Changes ─────────────────────────────────────────────────── -->
   <div class="tab-pane fade" id="lum-tab-config" role="tabpanel">
-    <p class="text-muted small">Most recent 100 configuration changes made via Installation Settings.</p>
+    <p class="text-muted small">Most recent 100 configuration changes made on the admin settings pages. Passwords and tokens are masked.</p>
     <div class="lum-adm-card p-0 mb-3">
       <div class="table-responsive">
         <table class="table table-hover lum-adm-table-stack mb-0">
@@ -324,10 +323,11 @@ $content = <<<HTML
   // Land on the tab named by the URL fragment (e.g. "#config"), default Security.
   var hash = window.location.hash.replace('#', '');
   var map  = { security: 'lum-tab-security-btn', config: 'lum-tab-config-btn', system: 'lum-tab-system-btn' };
-  if (hash && map[hash]) {
-    var btn = document.getElementById(map[hash]);
+  // Bootstrap's script is loaded after this one.
+  document.addEventListener('DOMContentLoaded', function () {
+    var btn = hash && map[hash] ? document.getElementById(map[hash]) : null;
     if (btn) { new bootstrap.Tab(btn).show(); }
-  }
+  });
 }());
 </script>
 HTML;

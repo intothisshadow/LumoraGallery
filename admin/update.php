@@ -44,16 +44,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
     switch ($post_action) {
         case 'save_update_settings':
-            LumoraConfig::set('update_channel', LumoraConfig::sanitizeValue('update_channel', $_POST['update_channel'] ?? 'stable'));
-            LumoraConfig::set('update_check_frequency', LumoraConfig::sanitizeValue('update_check_frequency', $_POST['update_check_frequency'] ?? 'daily'));
-            LumoraConfig::set('update_auto_check', LumoraConfig::sanitizeValue('update_auto_check', $_POST['update_auto_check'] ?? '0'));
+            InstallationService::saveSetting('update_channel', LumoraConfig::sanitizeValue('update_channel', $_POST['update_channel'] ?? 'stable'));
+            InstallationService::saveSetting('update_check_frequency', LumoraConfig::sanitizeValue('update_check_frequency', $_POST['update_check_frequency'] ?? 'daily'));
+            InstallationService::saveSetting('update_auto_check', LumoraConfig::sanitizeValue('update_auto_check', $_POST['update_auto_check'] ?? '0'));
 
             // Leave-blank-to-keep-current: only overwrite the stored token when
             // a new non-empty value was submitted, so re-saving the other
             // settings never accidentally blanks out an already-configured token.
             $token = trim((string) ($_POST['update_github_token'] ?? ''));
             if ($token !== '') {
-                LumoraConfig::set('update_github_token', $token);
+                InstallationService::saveSetting('update_github_token', $token);
             }
 
             lum_flash('Update settings saved.');
@@ -81,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             header('Content-Type: application/zip');
             // The file must already exist in the backups folder under a name Lumora generated.
             /** @psalm-suppress TaintedInput */
-            header('Content-Disposition: attachment; filename="' . basename($dl_path) . '"');
+            header('Content-Disposition: attachment; filename="' . BackupService::downloadName(basename($dl_path)) . '"');
             header('Content-Length: ' . filesize($dl_path));
             readfile($dl_path);
             exit;

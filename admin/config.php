@@ -78,9 +78,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // same enum/range constraints apply here and in the `import` action below.
         foreach ($allowed as $key) {
             if (in_array($key, $bool_keys, true)) {
-                lumora_set_config($key, LumoraConfig::sanitizeValue($key, $_POST[$key] ?? '0'));
+                InstallationService::saveSetting($key, LumoraConfig::sanitizeValue($key, $_POST[$key] ?? '0'));
             } elseif (isset($_POST[$key])) {
-                lumora_set_config($key, LumoraConfig::sanitizeValue($key, $_POST[$key]));
+                InstallationService::saveSetting($key, LumoraConfig::sanitizeValue($key, $_POST[$key]));
             }
         }
 
@@ -134,7 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // an imported JSON file can no longer store an out-of-range or
                 // unrecognised value just because it passed the key-name
                 // whitelist check.
-                lumora_set_config($k, LumoraConfig::sanitizeValue($k, $v));
+                InstallationService::saveSetting($k, LumoraConfig::sanitizeValue($k, $v));
                 $imported++;
             }
         }
@@ -365,12 +365,10 @@ $content = <<<HTML
         <label class="form-label fw-semibold">Logging Mode</label>
         <select name="log_mode" class="form-select" style="max-width:280px">
           <option value="off"{$sel_log_off}>Off — no logging</option>
-          <option value="errors"{$sel_log_errors}>Errors only (PHP error_log)</option>
-          <option value="all"{$sel_log_all}>All visits + errors (DB + error_log)</option>
+          <option value="errors"{$sel_log_errors}>Errors only</option>
+          <option value="all"{$sel_log_all}>All visits and errors</option>
         </select>
-        <div class="form-text"><em>All visits</em> mode requires the <code>{PREFIX}log</code> table
-          (added in DB version 2 — run the <code>CREATE TABLE</code> from
-          <code>install/schema.sql</code> on existing installations).</div>
+        <div class="form-text"><em>Errors only</em> records errors in the System Log (Maintenance → Logs) and the PHP error log. <em>All visits and errors</em> also records album visits and informational messages in both places. <em>Off</em> records nothing in the System Log. System Log entries are removed after the retention period set on the Logs page.</div>
       </div>
     </div>
 

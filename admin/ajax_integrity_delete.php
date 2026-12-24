@@ -94,7 +94,7 @@ try {
             $deleted += LumoraDB::delete('images', 'id = ?', [$id]);
         } catch (PDOException $e) {
             $errors[] = 'Failed to delete ID ' . $id;
-            error_log('Lumora integrity delete error (id=' . $id . '): ' . $e->getMessage());
+            lumora_log_failure('Integrity delete error (id=' . $id . '): ' . $e->getMessage());
         }
     }
 
@@ -106,7 +106,7 @@ try {
     } catch (PDOException) {
         // Ignore rollback failure — connection may already be in a clean state.
     }
-    error_log('Lumora integrity delete transaction error: ' . $e->getMessage());
+    lumora_log_failure('Integrity delete transaction error: ' . $e->getMessage());
     http_response_code(500);
     echo json_encode(['error' => 'Database error during deletion']);
     exit;

@@ -125,6 +125,7 @@ if ($action === 'apply') {
         $result  = $importer->applyThumbnailSync($overwrite);
         $preview = $importer->previewThumbnailSync();
     } catch (\Throwable $e) {
+        lumora_log('error', 'Coppermine metadata sync: ' . $e->getMessage());
         lum_flash('Sync failed: ' . h($e->getMessage()), 'danger');
         lumora_redirect($self_url . '?step=2');
     }
@@ -426,6 +427,7 @@ DETECTJS;
         $importer->connect();
         $preview = $importer->previewThumbnailSync();
     } catch (\Throwable $e) {
+        lumora_log('error', 'Coppermine metadata sync: ' . $e->getMessage());
         lum_flash('Could not load preview: ' . h($e->getMessage()), 'danger');
         lumora_redirect($self_url);
     }
