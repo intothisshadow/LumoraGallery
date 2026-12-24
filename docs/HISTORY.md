@@ -4,6 +4,28 @@ Long-term archive of completed work, migrated from TODO.md on release.
 
 ---
 
+## v1.26.0 — Released 2026-12-24
+
+### Added
+
+- **LG-097 — View README for themes and plugins.** Appearance and Plugins show a **View README** button for every theme or plugin that ships one, through one shared renderer (`ReadmeService`). Markdown is formatted, `README.txt` and `README` stay plain text, and the file is treated as untrusted: raw HTML is shown as text, only web and mail links are clickable, images become links, and the read cannot leave the theme's or plugin's folder.
+- **LG-098 — Site domain in backup download names,** taken from the configured Site URL (subfolder included), for example `lumora-gallery-backup-example.com-v1.26.0-….zip`. Names on disk are unchanged.
+
+### Changed
+
+- **LG-094 — Config Changes records changes from every settings page** (Configuration and config import, Appearance, Cache, Updates, log retention, On-Demand Thumbnails 0.4.1). Only changed values are recorded; tokens and passwords are masked.
+- **LG-095 — The "Errors only" logging mode fills the System Log** on the Logs page, storing the same error at most once an hour. System Log entries, including album visits, are pruned after the log retention period.
+- **LG-096 — Failed gallery operations are logged:** thumbnail generation and resizing, batch add, uploads, image move and delete, thumbnail and integrity tools, Coppermine imports (importer 1.4.2) and plugin and theme installs or loading.
+- **Updates is now first in the admin Maintenance menu.**
+
+### Fixed
+
+- **Links to a tab on the Logs page open that tab.**
+- **The update's database backup no longer fails on hosts with a statement time limit,** and a failed backup is written to the update log.
+- **Stylesheets and scripts are served with a UTF-8 charset.**
+
+---
+
 ## v1.25.0 — Released 2026-12-22
 
 ### Added
