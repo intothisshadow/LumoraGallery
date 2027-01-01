@@ -91,7 +91,7 @@ class GitHubUpdateProvider extends AbstractUpdateProvider
      *   prerelease   → prerelease      (bool)
      *
      * `minimum_php` and `minimum_db` are extracted via simple regex from the
-     * release body when present (e.g. "Minimum PHP: 8.2" or "minimum_db: 8").
+     * release body when present (e.g. "Minimum PHP: 8.3" or "minimum_db: 8").
      *
      * The release channel (`update_channel` config key) determines which
      * endpoint is queried — see class docblock.
@@ -253,6 +253,19 @@ class GitHubUpdateProvider extends AbstractUpdateProvider
 
         $notes = isset($data['body']) ? trim((string) $data['body']) : null;
         if ($notes === '') $notes = null;
+
+        // Read the requirements before the notes are shortened, so their position doesn't matter.
+        $minPhp = null;
+        $minDb  = null;
+        if ($notes !== null) {
+            if (preg_match('/minimum[_ ]php[:\s]+([0-9]+\.[0-9]+)/i', $notes, $m)) {
+                $minPhp = $m[1];
+            }
+            if (preg_match('/minimum[_ ]db[:\s]+([0-9]+)/i', $notes, $m)) {
+                $minDb = (int) $m[1];
+            }
+        }
+
         // Truncate very long release notes for storage in the config table.
         // mb_strcut() (not substr()) — a byte-based cut can land in the middle
         // of a multi-byte UTF-8 character (release notes commonly contain
@@ -275,18 +288,6 @@ class GitHubUpdateProvider extends AbstractUpdateProvider
         // for releases cut without a curated asset.
         $downloadUrl = $this->findAssetUrl($data, 'lumoragallery-v' . $version . '.zip')
             ?? $this->buildArchiveUrl($version);
-
-        // Extract minimum PHP / DB from release notes.
-        $minPhp = null;
-        $minDb  = null;
-        if ($notes !== null) {
-            if (preg_match('/minimum[_ ]php[:\s]+([0-9]+\.[0-9]+)/i', $notes, $m)) {
-                $minPhp = $m[1];
-            }
-            if (preg_match('/minimum[_ ]db[:\s]+([0-9]+)/i', $notes, $m)) {
-                $minDb = (int) $m[1];
-            }
-        }
 
         // Core checksum: the exact companion of the curated ZIP first, then a
         // combined checksums file. Plugin/theme packages carry their own

@@ -231,7 +231,7 @@ function ins_check_requirements(): array
     $checks = [];
 
     // PHP version
-    $ok = PHP_VERSION_ID >= 80200;
+    $ok = version_compare(PHP_VERSION, LUMORA_MIN_PHP, '>=');
     $checks[] = ['label' => 'PHP ' . LUMORA_MIN_PHP . '+', 'ok' => $ok ? 'ok' : 'fail',
         'note' => $ok ? 'PHP ' . PHP_VERSION : 'Running PHP ' . PHP_VERSION . '; upgrade required'];
 

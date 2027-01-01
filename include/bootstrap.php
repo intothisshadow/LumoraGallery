@@ -27,8 +27,9 @@ if (!defined('LUMORA_ENTRY')) {
 }
 
 // ── 1. PHP version ──────────────────────────────────────────────────────────
-if (PHP_VERSION_ID < 80200) {
-    exit('Lumora requires PHP 8.2 or higher. You are running PHP ' . PHP_VERSION . '.');
+// Runs before version.php is loaded, so the number must be kept equal to LUMORA_MIN_PHP.
+if (PHP_VERSION_ID < 80300) {
+    exit('Lumora requires PHP 8.3 or higher. You are running PHP ' . PHP_VERSION . '.');
 }
 
 // ── 2. Path constants ────────────────────────────────────────────────────────

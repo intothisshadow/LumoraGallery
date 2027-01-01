@@ -4,6 +4,15 @@ Long-term archive of completed work, migrated from TODO.md on release.
 
 ---
 
+## v1.27.0 — Released 2027-01-01
+
+### Changed
+
+- **LG-090 — PHP 8.3 is the minimum version.** `LUMORA_MIN_PHP` is 8.3.0, and the installer, the Installation page and the updater's system status compare against that constant instead of their own copies of the number. `include/bootstrap.php` keeps its own check because it runs before the constant is loaded.
+- **LG-099 — The updater reads the minimum PHP version from the package,** as Lumora Press does. The Verify stage parses `LUMORA_MIN_PHP` from the archive's `version.php` as text, without running package code, and refuses the update when the server's PHP is older: before the backup, maintenance mode, extraction and file replacement. The update lock is released on refusal. GitHub downloads and manual uploads share one reader, and a package that declares no minimum is still accepted. The release-notes line stays as an early warning and is now read from the full notes instead of the copy shortened to 2000 bytes. Versions up to 1.26.0 still depend on that line.
+
+---
+
 ## v1.26.0 — Released 2026-12-24
 
 ### Added

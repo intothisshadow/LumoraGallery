@@ -311,6 +311,7 @@ preflight → download → verify → backup → maintenance → extract → val
 - Accepts a release from either a GitHub-fetched archive (`GitHubUpdateProvider`) or an
   administrator-uploaded ZIP (`UpdaterService::acquireLockFromUpload()`), feeding both into
   the same pipeline from `verify` onward.
+- `verify` reads `LUMORA_MIN_PHP` from the package's own `version.php`, as text without running package code, and refuses the update when the server's PHP is older. Nothing has changed at that point, so the update lock is released and the administrator can retry after upgrading PHP. A `Minimum PHP: 8.3` line in the GitHub release notes is optional and only gives an earlier warning, on the Updates page and in `preflight`. Versions before 1.27.0 rely on that line alone, within the first 2000 bytes of the notes.
 - An automatic **update backup** runs before any file replacement: the database dump (verified
   complete), `config.php`, and a copy of every application file `replace` will overwrite or delete
   (`cache/.updates/backup/files/`, indexed by `files-index.json`, which also lists files the

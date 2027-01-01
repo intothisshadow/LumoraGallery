@@ -367,11 +367,8 @@ class UpdaterService
             );
         }
 
-        // PHP version compatibility is checked against the release-check cache's
-        // minimum_php (fetched for the specific tagged release being installed);
-        // acquireLockFromUpload() runs the exact same shared checks against the
-        // uploaded package's own LUMORA_MIN_PHP instead, since a manual upload
-        // may not correspond to any GitHub release at all.
+        // Early PHP check against the minimum named in the release notes, which may
+        // be missing. The verify stage checks the package's own LUMORA_MIN_PHP.
         $cached = UpdateService::getCachedStatus();
         $infra  = self::runInfraChecks($cached['minimum_php']);
         $details = $infra['details'];
@@ -469,6 +466,29 @@ class UpdaterService
     }
 
     /**
+     * The minimum PHP version a package declares in its version.php, or null
+     * when it declares none. Parsed as text: the package may use syntax this
+     * server cannot run, so its code must not be executed to find out.
+     */
+    private static function packageMinimumPhp(string $versionPhpContent): ?string
+    {
+        $pattern = "/define\\(\\s*'LUMORA_MIN_PHP'\\s*,\\s*'([0-9]+(?:\\.[0-9]+)*)'\\s*\\)/";
+        return preg_match($pattern, $versionPhpContent, $m) ? $m[1] : null;
+    }
+
+    /** Error message when this server's PHP is older than $minPhp, or null when it is new enough. */
+    private static function phpMinimumError(?string $minPhp): ?string
+    {
+        if ($minPhp === null || version_compare(PHP_VERSION, $minPhp, '>=')) {
+            return null;
+        }
+
+        return 'This release requires PHP ' . $minPhp
+            . '. Your server is running PHP ' . PHP_VERSION
+            . '. Please upgrade PHP before installing this update.';
+    }
+
+    /**
      * Shared hosting-environment checks — ZipArchive extension, PHP version
      * (against a caller-supplied minimum, which comes from a different
      * source depending on the caller), free disk space, and filesystem
@@ -492,10 +512,9 @@ class UpdaterService
         }
 
         // PHP version compatibility.
-        if ($minPhp !== null && version_compare(PHP_VERSION, $minPhp, '<')) {
-            $errors[] = 'This release requires PHP ' . $minPhp
-                . '. Your server is running PHP ' . PHP_VERSION
-                . '. Please upgrade PHP before installing this update.';
+        $phpError = self::phpMinimumError($minPhp);
+        if ($phpError !== null) {
+            $errors[] = $phpError;
         } else {
             $details[] = '✓ PHP ' . PHP_VERSION . ' is compatible';
         }
@@ -629,12 +648,7 @@ class UpdaterService
         }
         $version = $vm[1];
 
-        $minPhp = null;
-        if (preg_match("/define\\(\\s*'LUMORA_MIN_PHP'\\s*,\\s*'([0-9]+(?:\\.[0-9]+)*)'\\s*\\)/", $versionContent, $pm)) {
-            $minPhp = $pm[1];
-        }
-
-        $infra = self::runInfraChecks($minPhp);
+        $infra = self::runInfraChecks(self::packageMinimumPhp($versionContent));
         $dbError = self::databaseMinimumError($versionContent);
         if ($dbError !== null) {
             $infra['errors'][] = $dbError;
@@ -803,9 +817,10 @@ class UpdaterService
     }
 
     /**
-     * Stage 3 — Verify archive integrity.
+     * Stage 3 — Verify archive integrity and its PHP requirement.
      *
-     * Validates SHA-256 checksum (when available) and confirms the ZIP structure.
+     * Validates SHA-256 checksum (when available), confirms the ZIP structure, and
+     * refuses a package that needs a newer PHP while the site is still untouched.
      * Checksums protect against corruption; cryptographic signatures (a future
      * requirement) will protect against tampering.
      */
@@ -862,6 +877,13 @@ class UpdaterService
         }
 
         $numFiles = $zip->count();
+        $names    = [];
+        for ($i = 0; $i < $numFiles; $i++) {
+            $name = $zip->getNameIndex($i);
+            if ($name !== false) $names[] = $name;
+        }
+        $versionEntry   = self::findZipVersionEntry($names);
+        $versionContent = $versionEntry !== null ? $zip->getFromName($versionEntry) : false;
         $zip->close();
 
         if ($numFiles === 0) {
@@ -869,6 +891,19 @@ class UpdaterService
         }
 
         $details[] = '✓ ZIP structure valid (' . $numFiles . ' entries)';
+
+        // A package without a readable version.php is refused by the validate stage.
+        $minPhp   = $versionContent !== false ? self::packageMinimumPhp($versionContent) : null;
+        $phpError = self::phpMinimumError($minPhp);
+        if ($phpError !== null) {
+            self::logUpdate('error', "v{$version} requires PHP {$minPhp}; server runs " . PHP_VERSION . ' — update refused');
+            // Nothing has changed yet, so don't leave a session that has to be aborted by hand.
+            self::releaseLock();
+            return self::fail(self::STAGE_VERIFY, $phpError, $details);
+        }
+        if ($minPhp !== null) {
+            $details[] = '✓ PHP ' . PHP_VERSION . ' meets the package minimum (' . $minPhp . ')';
+        }
 
         return self::ok(self::STAGE_VERIFY, 'Archive integrity verified.', self::STAGE_BACKUP, $details);
     }
@@ -1974,12 +2009,11 @@ class UpdaterService
         $checks = [];
 
         // PHP version.
-        $minPhp = '8.2';
-        $phpOk  = version_compare(PHP_VERSION, $minPhp, '>=');
+        $phpOk  = version_compare(PHP_VERSION, LUMORA_MIN_PHP, '>=');
         $checks[] = [
             'name'   => 'PHP version',
             'status' => $phpOk ? 'pass' : 'fail',
-            'detail' => 'Running PHP ' . PHP_VERSION . ' (minimum ' . $minPhp . '.0).',
+            'detail' => 'Running PHP ' . PHP_VERSION . ' (minimum ' . LUMORA_MIN_PHP . ').',
         ];
 
         // ZIP extension.

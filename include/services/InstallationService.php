@@ -405,11 +405,11 @@ class InstallationService
         ];
 
         // ── 6. PHP version ────────────────────────────────────────────────────
-        $php_ok  = PHP_VERSION_ID >= 80200;
+        $php_ok  = version_compare(PHP_VERSION, LUMORA_MIN_PHP, '>=');
         $checks[] = [
             'name'   => 'PHP version',
             'status' => $php_ok ? 'OK' : 'FAIL',
-            'detail' => 'PHP ' . PHP_VERSION . ($php_ok ? ' — meets minimum requirement (8.2).' : ' — Lumora requires PHP 8.2 or higher.'),
+            'detail' => 'PHP ' . PHP_VERSION . ($php_ok ? ' — meets minimum requirement (' . LUMORA_MIN_PHP . ').' : ' — Lumora requires PHP ' . LUMORA_MIN_PHP . ' or higher.'),
             'ok'     => $php_ok,
         ];
 

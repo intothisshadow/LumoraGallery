@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.27.0] — 2027-01-01
+
+### Changed
+
+- **PHP 8.3 is now the minimum version.** Lumora no longer installs or runs on PHP 8.2, whose security support ended on 31 December 2026. Switch your site to PHP 8.3 or later before updating. PHP 8.3, 8.4, 8.5 and 8.6 are supported.
+- **The updater now reads the required PHP version from the downloaded package itself.** An update that needs a newer PHP than your server runs is refused right after the download, before the backup, maintenance mode or any file change, and you can retry once PHP is upgraded. Until now, an update from GitHub relied on a line in the release notes. This protects updates made from 1.27.0 onward; the update to 1.27.0 itself is still checked by your current version.
+
 ## [1.26.0] — 2026-12-24
 
 ### Added
